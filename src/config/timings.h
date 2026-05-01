@@ -10,7 +10,7 @@ constexpr uint32_t WIFI_REBOOT_TIMEOUT_MS       = 600000;  // 10min no WiFi → 
 constexpr uint32_t SENSOR_POLL_INTERVAL_MS      = 5000;    // How often to read sensors
 
 // ── MQTT publishing ───────────────────────────────────
-constexpr uint32_t MQTT_PUBLISH_INTERVAL_MS     = 60000;   // 1min telemetry publish
+constexpr uint32_t MQTT_PUBLISH_INTERVAL_MS     = 120000;   // 2 min telemetry publish
 
 // ── Health fault hysteresis ───────────────────────────
 constexpr uint32_t TEMP_FAULT_HYSTERESIS_MS     = 10000;   // 10s out of range → fault

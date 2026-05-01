@@ -16,12 +16,27 @@ constexpr size_t CFG_PASSWORD_LEN = 65;   // 64 + null
 constexpr size_t CFG_HOSTNAME_LEN = 33;
 constexpr size_t CFG_MQTT_HOST_LEN = 65;
 constexpr size_t CFG_ZONE_NAME_LEN = 24;
+constexpr size_t  CFG_DS18_ADDR_LEN = 8;    // 64-bit OneWire ROM address
 constexpr uint8_t CFG_MAX_ZONES   = 4;    // expandable
 
 struct ZoneConfig {
     char    name[CFG_ZONE_NAME_LEN];  // e.g. "Raised Bed 1"
-    bool    enabled;
-    uint8_t relayPin;                 // physical pin — set in firmware, not portal
+
+        // ── Relay ─────────────────────────────────────────
+    bool    relayEnabled;
+    uint8_t relayPin;
+ 
+    // ── Soil moisture sensor ──────────────────────────
+    bool    soilEnabled;
+    uint8_t soilPin;
+    int     soilAdcDry;     // ADC value in dry air   (calibrated)
+    int     soilAdcWet;     // ADC value in water     (calibrated)
+ 
+    // ── Zone-linked DS18B20 (soil temp etc.) ─────────────────────────
+    bool    ds18Enabled;
+    uint8_t ds18Addr[CFG_DS18_ADDR_LEN];
+    char    ds18Label[CFG_ZONE_NAME_LEN];
+
 };
 
 struct AppConfig {
@@ -41,6 +56,11 @@ struct AppConfig {
     float   minHumidityPct;
     float   maxHumidityPct;
     float   minSoilMoisturePct;
+
+    // ── External DS18B20 (outside air temp) ──────────
+    bool     extTempEnabled;
+    uint8_t  extTempAddr[CFG_DS18_ADDR_LEN];   // ROM address assigned in settings
+    char     extTempLabel[CFG_ZONE_NAME_LEN];  // e.g. "Outside"
 
     // ── Watering zones ────────────────────────────────────────
     ZoneConfig zones[CFG_MAX_ZONES];

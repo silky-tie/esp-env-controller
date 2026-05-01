@@ -7,10 +7,8 @@
 #include <Arduino.h>
 #include <WiFi.h>
 
-// ── Helpers ───────────────────────────────────────────────────
 static String fmtFloat(float v, int dp = 1) {
-    if (isnan(v)) return "—";
-    return String(v, dp);
+    return isnan(v) ? "—" : String(v, dp);
 }
 
 static String uptimeStr() {
@@ -20,67 +18,124 @@ static String uptimeStr() {
     return String(h) + "h " + String(m) + "m " + String(s) + "s";
 }
 
-// ── GET / — full dashboard ────────────────────────────────────
+// ── Build relay zone controls for dashboard ───────────────────
+static String buildRelayZones() {
+    String html;
+    for (uint8_t i = 0; i < appCfg.zoneCount; i++) {
+        if (!appCfg.zones[i].relayEnabled) continue;
+        const char* state = relayStateStrByZone(i);
+        String      zi    = String(i);
+        String      name  = strlen(appCfg.zones[i].name) ? appCfg.zones[i].name : ("Zone " + String(i+1));
+        // Soil reading for this zone
+        String soilVal = "—";
+        if (appCfg.zones[i].soilEnabled) {
+            soilVal = isnan(t_soilMoisture[i]) ? "—" : (String((int)t_soilMoisture[i]) + "%");
+        }
+        html += "<div style='display:flex;align-items:center;justify-content:space-between;"
+                "padding:.6rem 0;border-bottom:1px solid var(--border);gap:1rem'>"
+                "<div style='min-width:120px'>"
+                "<div style='font-family:var(--mono);font-size:.7rem;color:var(--text-dim);"
+                "text-transform:uppercase;letter-spacing:.08em'>" + name + "</div>"
+                "<div class='relay-status relay-" + state + "' id='relay-" + zi + "'>" + state + "</div>"
+                "</div>"
+                "<div style='font-family:var(--mono);font-size:.85rem;color:var(--text-dim);"
+                "flex:1;text-align:center'>"
+                "<span style='font-size:.65rem;display:block;text-transform:uppercase;"
+                "letter-spacing:.08em;margin-bottom:.2rem'>Soil</span>"
+                "<span id='soil-z" + zi + "' style='color:var(--text)'>" + soilVal + "</span>"
+                "</div>"
+                "<div style='display:flex;gap:.5rem'>"
+                "<button class='btn btn-on' onclick=\"setRelay(" + zi + ",'ON')\">ON</button>"
+                "<button class='btn btn-off' onclick=\"setRelay(" + zi + ",'OFF')\">OFF</button>"
+                "</div></div>";
+    }
+    if (!html.length()) html = "<p style='font-size:.82rem;color:var(--text-dim)'>No relay zones configured</p>";
+    return html;
+}
+
+// ── GET / ─────────────────────────────────────────────────────
 static void handleDashboard(AsyncWebServerRequest* req) {
     String html = FPSTR(GREENHOUSE_HTML);
 
     html.replace("%DEVICE%",    DEVICE_NAME);
     html.replace("%FIRM%",      FW_VERSION);
     html.replace("%HARDWARE%",  HARDWARE_NAME);
-
-    const char* health = ghHealthStr(greenhouseHealth);
-    html.replace("%HEALTH%",    health);
+    html.replace("%HEALTH%",    ghHealthStr(greenhouseHealth));
 
     html.replace("%AIR_TEMP%",  fmtFloat(t_airTemp,  1));
     html.replace("%HUMIDITY%",  fmtFloat(t_humidity, 1));
     html.replace("%PRESSURE%",  fmtFloat(t_pressure, 1));
-    html.replace("%SOIL%",      fmtFloat(t_soilMoisture, 0));
-    html.replace("%SOIL_STATUS%", isnan(t_soilMoisture) ? "sensor not enabled" : "");
-
+    html.replace("%EXT_TEMP%",  fmtFloat(t_extTemp,  1));
+    html.replace("%EXT_LABEL%", String(appCfg.extTempLabel));
+    html.replace("%EXT_ENABLED%", appCfg.extTempEnabled ? "block" : "none");
     html.replace("%TEMP_MIN%",  String(appCfg.minTempC, 1));
     html.replace("%TEMP_MAX%",  String(appCfg.maxTempC, 1));
-
-    html.replace("%RELAY_STATE%", relayStateStr());
+    html.replace("%RELAY_ZONES%", buildRelayZones());
 
     bool wifiOK = WiFi.status() == WL_CONNECTED;
+    // RSSI → 1-3 bar level
+    int rssi = wifiOK ? WiFi.RSSI() : 0;
+    int bars = !wifiOK ? 0 : (rssi >= -60 ? 3 : rssi >= -75 ? 2 : 1);
     html.replace("%WIFI_STATUS%", wifiOK ? WiFi.localIP().toString() : "Disconnected");
     html.replace("%WIFI_DOT%",    wifiOK ? "dot-green" : "dot-red");
-
     html.replace("%MQTT_STATUS%", mqttConnected ? "Connected" : "Disconnected");
     html.replace("%MQTT_DOT%",    mqttConnected ? "dot-green" : "dot-red");
-
-    html.replace("%UPTIME%",    uptimeStr());
-    html.replace("%IP%",        wifiOK ? WiFi.localIP().toString() : "—");
+    html.replace("%UPTIME%",      uptimeStr());
+    html.replace("%RSSI_B1%", bars >= 1 ? "lit" : "");
+    html.replace("%RSSI_B2%", bars >= 2 ? "lit" : "");
+    html.replace("%RSSI_B3%", bars >= 3 ? "lit" : "");
 
     req->send(200, "text/html", html);
 }
 
-// ── POST /relay — manual relay control ───────────────────────
+// ── POST /relay ───────────────────────────────────────────────
 static void handleRelayPost(AsyncWebServerRequest* req) {
-    if (req->hasParam("state", true)) {
-        String state = req->getParam("state", true)->value();
-        if (state == "ON")  relayOn("web");
-        if (state == "OFF") relayOff("web");
-    }
-    req->send(200, "text/plain", relayStateStr());
+    uint8_t zone  = 0;
+    String  state = "";
+    if (req->hasParam("zone",  true)) zone  = req->getParam("zone",  true)->value().toInt();
+    if (req->hasParam("state", true)) state = req->getParam("state", true)->value();
+    if (state == "ON")  relaySetOn (zone, "web");
+    if (state == "OFF") relaySetOff(zone, "web");
+    req->send(200, "text/plain", relayStateStrByZone(zone));
 }
 
-// ── GET /data — JSON for live refresh ────────────────────────
+// ── GET /data ─────────────────────────────────────────────────
 static void handleDataJson(AsyncWebServerRequest* req) {
+    // Build relay states array
+    String relays = "[";
+    for (uint8_t i = 0; i < appCfg.zoneCount; i++) {
+        if (i) relays += ",";
+        relays += "\"" + String(relayStateStrByZone(i)) + "\"";
+    }
+    relays += "]";
+
     String json = "{";
-    json += "\"air_temp\":"  + (isnan(t_airTemp)      ? String("null") : String(t_airTemp, 1))      + ",";
-    json += "\"humidity\":"  + (isnan(t_humidity)     ? String("null") : String(t_humidity, 1))     + ",";
-    json += "\"pressure\":"  + (isnan(t_pressure)     ? String("null") : String(t_pressure, 1))     + ",";
-    json += "\"soil\":"      + (isnan(t_soilMoisture) ? String("null") : String(t_soilMoisture, 0)) + ",";
-    json += "\"relay\":\""   + String(relayStateStr()) + "\",";
+    json += "\"air_temp\":"  + (isnan(t_airTemp)      ? String("null") : String(t_airTemp, 1))  + ",";
+    json += "\"humidity\":"  + (isnan(t_humidity)     ? String("null") : String(t_humidity, 1)) + ",";
+    json += "\"pressure\":"  + (isnan(t_pressure)     ? String("null") : String(t_pressure, 1)) + ",";
+    json += "\"ext_temp\":"  + (isnan(t_extTemp)      ? String("null") : String(t_extTemp, 1))  + ",";
+    json += "\"soil\":"      + (isnan(t_soilMoisture[0]) ? String("null") : String(t_soilMoisture[0], 0)) + ",";
+    json += "\"relay\":"     + relays + ",";
     json += "\"health\":\""  + String(ghHealthStr(greenhouseHealth)) + "\",";
-    json += "\"uptime\":\""  + uptimeStr() + "\"";
+    json += "\"uptime\":\""  + uptimeStr() + "\"" + ",";
+    // Per-zone soil array
+    json += "\"soil_zones\":[";
+    for (uint8_t i = 0; i < appCfg.zoneCount; i++) {
+        if (i) json += ",";
+        if (appCfg.zones[i].soilEnabled && !isnan(t_soilMoisture[i]))
+    json += String((int)t_soilMoisture[i]);
+        else
+            json += "null";
+    }
+    json += "],";
+    int rssiNow = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
+    int barsNow = (WiFi.status() != WL_CONNECTED) ? 0 : (rssiNow >= -60 ? 3 : rssiNow >= -75 ? 2 : 1);
+    json += "\"rssi_bars\":" + String(barsNow);
     json += "}";
 
     req->send(200, "application/json", json);
 }
 
-// ── Register all routes ───────────────────────────────────────
 void setupWebHandlers(AsyncWebServer& server) {
     server.on("/",      HTTP_GET,  handleDashboard);
     server.on("/relay", HTTP_POST, handleRelayPost);

@@ -23,15 +23,41 @@ bool mqttPublishDue() {
 void mqttPublishTelemetry() {
     if (!mqttPublishDue()) return;
 
-    StaticJsonDocument<256> doc;
-    // ArduinoJson serializes NAN as null automatically — no ternary needed
-    doc["air_temp"]      = t_airTemp;
-    doc["humidity"]      = t_humidity;
-    doc["pressure"]      = t_pressure;
-    doc["soil_moisture"] = t_soilMoisture;
-    doc["uptime_s"]      = millis() / 1000;
+    // Size: base ~150 + ext_temp ~20 + 4 zones ~80 each = ~500 max
+    StaticJsonDocument<512> doc;
 
-    char buf[256];
+    // ── Fixed sensors ──────────────────────────────────────────
+    // ArduinoJson serialises NAN → null automatically
+    doc["air_temp"]  = t_airTemp;
+    doc["humidity"]  = t_humidity;
+    doc["pressure"]  = t_pressure;
+
+    // ── External temp — only include key if enabled ────────────
+    if (appCfg.extTempEnabled)
+        doc["ext_temp"] = t_extTemp;   // still null if NAN, but key is present
+
+    // ── Zones — only include enabled ones ─────────────────────
+    JsonArray zones = doc.createNestedArray("zones");
+    for (uint8_t i = 0; i < appCfg.zoneCount; i++) {
+        const ZoneConfig& z = appCfg.zones[i];
+        if (!z.soilEnabled && !z.relayEnabled) continue;  // skip fully unconfigured zones
+
+        JsonObject zobj = zones.createNestedObject();
+        zobj["id"]   = i;
+        zobj["name"] = z.name;
+
+        if (z.soilEnabled) {
+            // soilSlots[i].value via t_soilMoisture alias for zone 0;
+            // future: pass soilSlots array or extend globals for multi-zone
+            zobj["soil"] = t_soilMoisture[i];
+        }
+        if (z.relayEnabled)
+            zobj["relay"] = relayStateStrByZone(i);
+    }
+
+    doc["uptime_s"] = millis() / 1000;
+
+    char buf[512];
     serializeJson(doc, buf, sizeof(buf));
     mqttClient.publish(TOPIC_TELEMETRY, buf, false);
 }

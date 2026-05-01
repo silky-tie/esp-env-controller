@@ -2,6 +2,7 @@
 #include "pins.h"
 #include <Preferences.h>
 #include <Arduino.h>
+#include <string.h>
 
 // ── NVS namespace ─────────────────────────────────────────────
 //  One namespace per logical group keeps key length short.
@@ -24,23 +25,42 @@ void cfgDefaults(AppConfig& cfg) {
     cfg.mqttEnabled = true;
 
     // Thresholds — sensible defaults for a temperate greenhouse
-    cfg.minTempC           = 10.0f;
+    cfg.minTempC           = 5.0f;
     cfg.maxTempC           = 35.0f;
     cfg.minHumidityPct     = 40.0f;
     cfg.maxHumidityPct     = 90.0f;
     cfg.minSoilMoisturePct = 20.0f;
 
-    // Zones — one default zone, pin from pins.h
+    // External DS18B20
+    cfg.extTempEnabled = false;
+    memset(cfg.extTempAddr, 0, sizeof(cfg.extTempAddr));
+    strlcpy(cfg.extTempLabel, "Outside", sizeof(cfg.extTempLabel));
+
+        // Zone 0 default
     cfg.zoneCount = 1;
     strlcpy(cfg.zones[0].name, "Zone 1", sizeof(cfg.zones[0].name));
-    cfg.zones[0].enabled  = true;
-    cfg.zones[0].relayPin = PIN_RELAY_WATER;
-
-    // Remaining zones blank
+    cfg.zones[0].relayEnabled = true;
+    cfg.zones[0].relayPin     = PIN_RELAY_WATER;
+    cfg.zones[0].soilEnabled  = false;
+    cfg.zones[0].soilPin      = PIN_SOIL_MOISTURE;
+    cfg.zones[0].soilAdcDry   = 2800;
+    cfg.zones[0].soilAdcWet   = 1200;
+    cfg.zones[0].ds18Enabled  = false;
+    memset(cfg.zones[0].ds18Addr, 0, sizeof(cfg.zones[0].ds18Addr));
+    strlcpy(cfg.zones[0].ds18Label, "", sizeof(cfg.zones[0].ds18Label));
+ 
     for (uint8_t i = 1; i < CFG_MAX_ZONES; i++) {
         strlcpy(cfg.zones[i].name, "", sizeof(cfg.zones[i].name));
-        cfg.zones[i].enabled  = false;
-        cfg.zones[i].relayPin = 0;
+        cfg.zones[i].relayEnabled = false;
+        cfg.zones[i].relayPin     = 0;
+        cfg.zones[i].soilEnabled  = false;
+        cfg.zones[i].soilPin      = 0;
+        cfg.zones[i].soilAdcDry   = 2800;
+        cfg.zones[i].soilAdcWet   = 1200;
+        cfg.zones[i].ds18Enabled  = false;
+        memset(cfg.zones[i].ds18Addr, 0, sizeof(cfg.zones[i].ds18Addr));
+        strlcpy(cfg.zones[i].ds18Label, "", sizeof(cfg.zones[i].ds18Label));
+
     }
 
     cfg.configured = false;
@@ -73,17 +93,27 @@ void cfgLoad(AppConfig& cfg) {
     cfg.maxHumidityPct     = prefs.getFloat("max_hum",   cfg.maxHumidityPct);
     cfg.minSoilMoisturePct = prefs.getFloat("min_soil",  cfg.minSoilMoisturePct);
 
+    // External DS18B20
+    cfg.extTempEnabled = prefs.getBool("ext_en", cfg.extTempEnabled);
+    prefs.getString("ext_label", cfg.extTempLabel, sizeof(cfg.extTempLabel));
+    prefs.getBytes ("ext_addr",  cfg.extTempAddr,  sizeof(cfg.extTempAddr));
+
     // Zones
     cfg.zoneCount = prefs.getUChar("zone_count", cfg.zoneCount);
     cfg.zoneCount = min(cfg.zoneCount, (uint8_t)CFG_MAX_ZONES);
 
-    for (uint8_t i = 0; i < cfg.zoneCount; i++) {
-        char key[16];
-        snprintf(key, sizeof(key), "z%d_name", i);
-        prefs.getString(key, cfg.zones[i].name, sizeof(cfg.zones[i].name));
-        snprintf(key, sizeof(key), "z%d_en", i);
-        cfg.zones[i].enabled = prefs.getBool(key, cfg.zones[i].enabled);
-        // relayPin is firmware-defined, not stored (would be dangerous to allow)
+    for (uint8_t i = 0; i < CFG_MAX_ZONES; i++) {
+        char key[18];
+        snprintf(key, sizeof(key), "z%d_name",     i); prefs.getString(key, cfg.zones[i].name,      sizeof(cfg.zones[i].name));
+        snprintf(key, sizeof(key), "z%d_rly_en",   i); cfg.zones[i].relayEnabled = prefs.getBool (key, cfg.zones[i].relayEnabled);
+        snprintf(key, sizeof(key), "z%d_rly_pin",  i); cfg.zones[i].relayPin     = prefs.getUChar(key, cfg.zones[i].relayPin);
+        snprintf(key, sizeof(key), "z%d_soil_en",  i); cfg.zones[i].soilEnabled  = prefs.getBool (key, cfg.zones[i].soilEnabled);
+        snprintf(key, sizeof(key), "z%d_soil_pin", i); cfg.zones[i].soilPin      = prefs.getUChar(key, cfg.zones[i].soilPin);
+        snprintf(key, sizeof(key), "z%d_soil_dry", i); cfg.zones[i].soilAdcDry   = prefs.getInt  (key, cfg.zones[i].soilAdcDry);
+        snprintf(key, sizeof(key), "z%d_soil_wet", i); cfg.zones[i].soilAdcWet   = prefs.getInt  (key, cfg.zones[i].soilAdcWet);
+        snprintf(key, sizeof(key), "z%d_ds18_en",  i); cfg.zones[i].ds18Enabled  = prefs.getBool (key, cfg.zones[i].ds18Enabled);
+        snprintf(key, sizeof(key), "z%d_ds18_lbl", i); prefs.getString(key, cfg.zones[i].ds18Label, sizeof(cfg.zones[i].ds18Label));
+        snprintf(key, sizeof(key), "z%d_ds18_adr", i); prefs.getBytes (key, cfg.zones[i].ds18Addr,  sizeof(cfg.zones[i].ds18Addr));
     }
 
     cfg.configured = prefs.getBool("configured", false);
@@ -114,14 +144,25 @@ void cfgSave(const AppConfig& cfg) {
     prefs.putFloat("max_hum",   cfg.maxHumidityPct);
     prefs.putFloat("min_soil",  cfg.minSoilMoisturePct);
 
+    prefs.putBool  ("ext_en",    cfg.extTempEnabled);
+    prefs.putString("ext_label", cfg.extTempLabel);
+    prefs.putBytes ("ext_addr",  cfg.extTempAddr, sizeof(cfg.extTempAddr));
+
     prefs.putUChar("zone_count", cfg.zoneCount);
-    for (uint8_t i = 0; i < cfg.zoneCount; i++) {
-        char key[16];
-        snprintf(key, sizeof(key), "z%d_name", i);
-        prefs.putString(key, cfg.zones[i].name);
-        snprintf(key, sizeof(key), "z%d_en", i);
-        prefs.putBool(key, cfg.zones[i].enabled);
+    for (uint8_t i = 0; i < CFG_MAX_ZONES; i++) {
+        char key[18];
+        snprintf(key, sizeof(key), "z%d_name",     i); prefs.putString(key, cfg.zones[i].name);
+        snprintf(key, sizeof(key), "z%d_rly_en",   i); prefs.putBool  (key, cfg.zones[i].relayEnabled);
+        snprintf(key, sizeof(key), "z%d_rly_pin",  i); prefs.putUChar (key, cfg.zones[i].relayPin);
+        snprintf(key, sizeof(key), "z%d_soil_en",  i); prefs.putBool  (key, cfg.zones[i].soilEnabled);
+        snprintf(key, sizeof(key), "z%d_soil_pin", i); prefs.putUChar (key, cfg.zones[i].soilPin);
+        snprintf(key, sizeof(key), "z%d_soil_dry", i); prefs.putInt   (key, cfg.zones[i].soilAdcDry);
+        snprintf(key, sizeof(key), "z%d_soil_wet", i); prefs.putInt   (key, cfg.zones[i].soilAdcWet);
+        snprintf(key, sizeof(key), "z%d_ds18_en",  i); prefs.putBool  (key, cfg.zones[i].ds18Enabled);
+        snprintf(key, sizeof(key), "z%d_ds18_lbl", i); prefs.putString(key, cfg.zones[i].ds18Label);
+        snprintf(key, sizeof(key), "z%d_ds18_adr", i); prefs.putBytes (key, cfg.zones[i].ds18Addr, sizeof(cfg.zones[i].ds18Addr));
     }
+
 
     prefs.putBool("configured", cfg.configured);
 

@@ -6,7 +6,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 const char* DEVICE_NAME   = "greenhouse-node01";
-const char* FW_VERSION    = "ESP-botanic v1.0.0";
+const char* FW_VERSION    = "ESP-botanic v1.1.0";
 const char* HARDWARE_NAME = "ESP32 WROOM";
 
 #include <Arduino.h>
@@ -35,7 +35,8 @@ unsigned long    lastMqttAttempt  = 0;
 float            t_airTemp        = NAN;
 float            t_humidity       = NAN;
 float            t_pressure       = NAN;
-float            t_soilMoisture   = NAN;
+float t_soilMoisture[CFG_MAX_ZONES] = { NAN, NAN, NAN, NAN };
+float            t_extTemp        = NAN;
 bool             debugEnabled     = false;
 
 AsyncWebServer server(80);
@@ -72,5 +73,7 @@ void loop() {
 }
 
 /* ── Changelog ──────────────────────────────────────────────────
+v1.1.0  Updated firmware with improved sensor handling. Multi-zone relay/soil/DS18B20. External temp sensor.
+        Soil moisture rolling average. Settings calibration UI.
 v1.0.0  Initial greenhouse firmware.
 */

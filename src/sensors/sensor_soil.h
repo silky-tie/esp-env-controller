@@ -7,12 +7,11 @@
 //
 //  STATUS: STUBBED — set ENABLE_SOIL true in main.cpp to activate.
 
-void setupSoil();
-bool readSoil(SensorSlot& slot);       // returns moisture 0.0–100.0
-bool validateSoilMoisture(float val);
+constexpr uint8_t SOIL_AVG_SAMPLES = 8; // ~40s window at 5s poll rate
 
-// ── Calibration ───────────────────────────────────────────────
-//  Read ADC when sensor is DRY (in air)   → set SOIL_ADC_DRY
-//  Read ADC when sensor is WET (in water) → set SOIL_ADC_WET
-constexpr int SOIL_ADC_DRY = 2800;  // ~dry air reading
-constexpr int SOIL_ADC_WET = 1900;  // ~submerged reading
+void setupSoil();
+bool readSoil(SensorSlot& slot, uint8_t pin, int adcDry, int adcWet);
+
+int  soilReadRaw(uint8_t pin);
+ 
+bool validateSoilMoisture(float val);

@@ -1,6 +1,7 @@
 #pragma once
 #include <PubSubClient.h>
 #include <stdint.h>
+#include "config/appConfig.h"
 
 // ═══════════════════════════════════════════════════════════════
 //  IDENTITY
@@ -14,7 +15,7 @@ extern const char* HARDWARE_NAME;
 //  Fill via SensorRegistry; health rules point at these.
 // ═══════════════════════════════════════════════════════════════
 struct SensorSlot {
-    const char* name;           // e.g. "bme_temp"
+    char     name[16];          // e.g. "bme_temp"
     float       value;          // latest reading (NAN until first read)
     bool        ok;             // false if sensor failed validation
     uint32_t    lastReadMs;     // millis() of last successful read
@@ -86,10 +87,10 @@ extern PubSubClient     mqttClient;
 extern bool             mqttConnected;
 
 // Rule arrays — defined in main.cpp, used by health + mqtt modules
-extern SensorSlot*      sensorSlots[];
+extern SensorSlot**      sensorSlots;
 extern size_t           sensorSlotCount;
 
-extern HealthRule       healthRules[];
+extern HealthRule*       healthRules;
 extern size_t           healthRuleCount;
 
 extern StateDescriptor  states[];
@@ -107,10 +108,14 @@ extern unsigned long lastWiFiAttempt;
 extern unsigned long lastMqttAttempt;
 
 // Telemetry
+// BME280
 extern float t_airTemp;
 extern float t_humidity;
 extern float t_pressure;
-extern float t_soilMoisture;
+// External DS18B20
+extern float t_extTemp;
+// Per-zone soil (index = zone number)
+extern float t_soilMoisture[CFG_MAX_ZONES];   // zone-0 alias kept for backwards compat
 
 // Thresholds — refs into appCfg (defined in nodeConfig.cpp)
 extern float& MIN_TEMP;

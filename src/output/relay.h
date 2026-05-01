@@ -1,17 +1,25 @@
 #pragma once
 #include "appGlobals.h"
+#include "config/appConfig.h"
 
-// ── Relay / Solenoid ──────────────────────────────────────────
-//  Phase 1: manual control only (web + MQTT command).
-//  Phase 2: automation layer (time-based / soil-based) sits above this.
+// ── Multi-zone relay control ──────────────────────────────────
+//  Each zone can have an independent relay on its own pin.
+//  Pins are configured from ZoneConfig at boot via relaySetup().
 //
-//  Safety: RELAY_MAX_ON_MS hard cutoff in timings.h.
-//  If relay has been on longer than that, it cuts off and fires an event.
+//  Safety: each relay has an independent RELAY_MAX_ON_MS cutoff.
 
-void setupRelay();
-void relayOn (const char* reason = "manual");   // turns relay on
-void relayOff(const char* reason = "manual");   // turns relay off
-void loopRelay();   // call every loop() — enforces safety cutoff
+void relaySetup (uint8_t zoneIdx, uint8_t pin);
+void relaySetOn (uint8_t zoneIdx, const char* reason = "manual");
+void relaySetOff(uint8_t zoneIdx, const char* reason = "manual");
+void relayLoopAll();   // replaces loopRelay() — call from loopNode()
 
-bool        relayIsOn();
-const char* relayStateStr();   // "ON" / "OFF" for MQTT
+bool        relayIsOnByZone    (uint8_t zoneIdx);
+const char* relayStateStrByZone(uint8_t zoneIdx);
+
+// ── Zone-0 aliases — keeps legacy webpage/mqtt code unchanged ─
+inline void        setupRelay   ()                   { /* called via relaySetup(0, pin) in nodeConfig */ }
+inline void        relayOn      (const char* r="manual") { relaySetOn (0, r); }
+inline void        relayOff     (const char* r="manual") { relaySetOff(0, r); }
+inline void        loopRelay    ()                   { relayLoopAll(); }
+inline bool        relayIsOn    ()                   { return relayIsOnByZone(0); }
+inline const char* relayStateStr()                   { return relayStateStrByZone(0); }

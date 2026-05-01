@@ -1,25 +1,25 @@
 #include "setupPortal.h"
 #include "setupPortalTemplate.h"
 #include "config/appConfig.h"
+#include "service/reboot.h"
 #include <WiFi.h>
 #include <DNSServer.h>
 #include <Arduino.h>
 
-static const char* AP_SSID = "GreenGuard-Setup";
+static const char* AP_SSID = "ESP-Greenhouse-Setup";
 static const char* AP_PASS = "";
 static const IPAddress AP_IP(192, 168, 4, 1);
 
 static DNSServer dnsServer;
 static bool      s_active    = false;
-static bool      s_doReboot  = false;   // deferred reboot flag
-static uint32_t  s_rebootAt  = 0;
+
 
 // ── Helpers ───────────────────────────────────────────────────
 static String buildZoneCards() {
     String html;
     for (uint8_t i = 0; i < CFG_MAX_ZONES; i++) {
         const ZoneConfig& z = appCfg.zones[i];
-        String checked = (i < appCfg.zoneCount && z.enabled) ? "checked" : "";
+        String checked = (i < appCfg.zoneCount && z.relayEnabled) ? "checked" : "";
         html += "<div class='zone-card'>"
                 "<div class='zone-header'>"
                 "<span class='zone-num'>ZONE " + String(i + 1) + "</span>"
@@ -144,7 +144,7 @@ static void handleSaveSettings(AsyncWebServerRequest* req) {
             strlcpy(appCfg.zones[i].name,
                     req->getParam(nameKey, true)->value().c_str(),
                     sizeof(appCfg.zones[i].name));
-        appCfg.zones[i].enabled = req->hasParam(enKey, true);
+        appCfg.zones[i].relayEnabled = req->hasParam(enKey, true);
     }
 
     appCfg.configured = true;
@@ -159,8 +159,7 @@ static void handleSaveSettings(AsyncWebServerRequest* req) {
     req->send(200, "text/html", html);
 
     // Schedule reboot for 3s later — handled in loopSetupPortal()
-    s_doReboot = true;
-    s_rebootAt = millis() + 3000;
+    scheduleReboot(3000);
 }
 
 static void handleCaptive(AsyncWebServerRequest* req) {
@@ -182,11 +181,12 @@ void startSetupPortal(AsyncWebServer& server) {
 
     dnsServer.start(53, "*", AP_IP);
 
-    server.on("/",              HTTP_GET,  handleRoot);
+    
     server.on("/scan",          HTTP_GET,  handleScan);
     server.on("/settings",      HTTP_GET,  handleSettings);
     server.on("/save-wifi",     HTTP_POST, handleSaveWifi);
     server.on("/save-settings", HTTP_POST, handleSaveSettings);
+    server.on("/",              HTTP_GET,  handleRoot);
     server.onNotFound(handleCaptive);
 
     server.begin();
@@ -200,11 +200,7 @@ void loopSetupPortal() {
 
     dnsServer.processNextRequest();
 
-    // Deferred reboot — fires after response has been sent
-    if (s_doReboot && millis() >= s_rebootAt) {
-        Serial.println("[Setup] Rebooting...");
-        ESP.restart();
-    }
+    rebootLoopCheck();  
 }
 
 bool setupPortalActive() {

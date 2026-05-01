@@ -14,9 +14,10 @@
 
 // ── Phase bring-up flags ─────────────────────────────────────
 //  Enable one at a time. Compile, flash, verify, then enable next.
-#define ENABLE_BME280   true  
+#define ENABLE_BME280   true
+#define ENABLE_DS18     true  
 #define ENABLE_SOIL     true  
-#define ENABLE_RELAY    false 
+#define ENABLE_RELAY    true 
 #define ENABLE_LCD      false
 
 // ── Node lifecycle ────────────────────────────────────────────

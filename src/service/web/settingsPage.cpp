@@ -1,8 +1,13 @@
 #include "settingsPage.h"
 #include "config/appConfig.h"
+#include "sensors/sensor_DS18B20.h"
+#include "sensors/sensor_soil.h"
+#include "service/reboot.h"
 #include <Arduino.h>
 
-// ── Inline HTML — same design language as dashboard ───────────
+// ═══════════════════════════════════════════════════════════════
+//  HTML
+// ═══════════════════════════════════════════════════════════════
 static const char SETTINGS_HTML[] PROGMEM = R"html(
 <!DOCTYPE html>
 <html lang="en">
@@ -12,66 +17,75 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
 <title>Settings — ESP-Botanic</title>
 <style>
   :root {
-    --bg:#0e1210; --surface:#161c18; --border:#2a3830;
-    --green:#4ade80; --green-dim:#2d6b45; --text:#d4e4d8;
-    --text-dim:#607868; --red:#f87171; --amber:#fbbf24;
-    --mono:'Courier New',monospace; --radius:4px;
+    --bg:#0e1210;--surface:#161c18;--surface2:#1e2822;--border:#2a3830;
+    --green:#4ade80;--green-dim:#2d6b45;--text:#d4e4d8;--text-dim:#607868;
+    --red:#f87171;--amber:#fbbf24;--mono:'Courier New',monospace;--r:4px;
   }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { background:var(--bg); color:var(--text); font-family:sans-serif;
-         font-size:15px; min-height:100vh; padding-bottom:3rem; }
-  header { border-bottom:1px solid var(--border); padding:1.2rem 1.5rem;
-           display:flex; align-items:center; gap:1rem; }
-  header h1 { font-family:var(--mono); font-size:0.95rem; color:var(--green);
-              letter-spacing:0.08em; }
-  a.back { font-family:var(--mono); font-size:0.75rem; color:var(--text-dim);
-           text-decoration:none; margin-left:auto; }
-  a.back:hover { color:var(--green); }
-  .page { max-width:480px; margin:0 auto; padding:2rem 1.5rem; }
-  h2 { font-size:1.1rem; margin-bottom:1.8rem; }
-  h3 { font-size:0.8rem; font-family:var(--mono); letter-spacing:0.1em;
-       color:var(--text-dim); text-transform:uppercase; margin:1.8rem 0 1rem;
-       padding-bottom:0.5rem; border-bottom:1px solid var(--border); }
-  .field { margin-bottom:1rem; }
-  label { display:block; font-size:0.73rem; font-family:var(--mono);
-          letter-spacing:0.08em; color:var(--text-dim); margin-bottom:0.4rem;
-          text-transform:uppercase; }
-  .range-row { display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; }
-  input[type=text],input[type=number],input[type=password] {
-    width:100%; background:var(--surface); border:1px solid var(--border);
-    color:var(--text); padding:0.6rem 0.8rem; border-radius:var(--radius);
-    font-size:0.95rem; font-family:inherit; outline:none; }
-  input:focus { border-color:var(--green-dim); }
-  .zone-card { background:var(--surface); border:1px solid var(--border);
-               border-radius:var(--radius); padding:1rem; margin-bottom:0.75rem; }
-  .zone-header { display:flex; align-items:center; gap:0.75rem; margin-bottom:0.75rem; }
-  .zone-num { font-family:var(--mono); font-size:0.7rem; color:var(--text-dim);
-              background:var(--bg); border:1px solid var(--border);
-              padding:0.2rem 0.5rem; border-radius:2px; }
-  .toggle { position:relative; width:42px; height:24px; margin-left:auto; }
-  .toggle input { opacity:0; width:0; height:0; }
-  .slider { position:absolute; inset:0; background:var(--border);
-            border-radius:24px; cursor:pointer; transition:background 0.2s; }
-  .slider:before { content:''; position:absolute; width:18px; height:18px;
-                   left:3px; bottom:3px; background:var(--text-dim);
-                   border-radius:50%; transition:transform 0.2s; }
-  input:checked + .slider { background:var(--green-dim); }
-  input:checked + .slider:before { transform:translateX(18px); background:var(--green); }
-  .danger-zone { border-color:#3a2020; }
-  .danger-zone h3 { color:var(--red); border-color:#3a2020; }
-  .btn-row { display:flex; gap:0.75rem; margin-top:2rem; }
-  .btn-save { flex:1; background:var(--green-dim); color:var(--green);
-              border:1px solid var(--green-dim); padding:0.75rem;
-              border-radius:var(--radius); font-size:0.9rem; font-weight:600;
-              font-family:var(--mono); letter-spacing:0.06em; cursor:pointer; }
-  .btn-danger { background:transparent; border:1px solid #3a2020;
-                color:var(--red); padding:0.75rem 1.2rem;
-                border-radius:var(--radius); font-size:0.82rem;
-                font-family:var(--mono); cursor:pointer; }
-  #save-msg { display:none; margin-top:1rem; padding:0.75rem 1rem;
-              background:#14391f; border:1px solid var(--green-dim);
-              border-radius:var(--radius); color:var(--green);
-              font-family:var(--mono); font-size:0.82rem; }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:sans-serif;font-size:15px;padding-bottom:4rem;}
+  header{border-bottom:1px solid var(--border);padding:1.2rem 1.5rem;display:flex;align-items:center;gap:1rem;}
+  header h1{font-family:var(--mono);font-size:.95rem;color:var(--green);letter-spacing:.08em;}
+  a.back{font-family:var(--mono);font-size:.75rem;color:var(--text-dim);text-decoration:none;margin-left:auto;}
+  a.back:hover{color:var(--green);}
+  .page{max-width:520px;margin:0 auto;padding:2rem 1.5rem;}
+  h2{font-size:1.1rem;margin-bottom:1.8rem;}
+  h3{font-size:.78rem;font-family:var(--mono);letter-spacing:.1em;color:var(--text-dim);
+     text-transform:uppercase;margin:2rem 0 1rem;padding-bottom:.5rem;border-bottom:1px solid var(--border);}
+  .field{margin-bottom:1rem;}
+  label{display:block;font-size:.72rem;font-family:var(--mono);letter-spacing:.08em;
+        color:var(--text-dim);margin-bottom:.4rem;text-transform:uppercase;}
+  input[type=text],input[type=number]{
+    width:100%;background:var(--surface);border:1px solid var(--border);
+    color:var(--text);padding:.6rem .8rem;border-radius:var(--r);
+    font-size:.95rem;font-family:inherit;outline:none;}
+  input:focus{border-color:var(--green-dim);}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;}
+  /* ── Toggle ── */
+  .tog{position:relative;width:42px;height:24px;flex-shrink:0;}
+  .tog input{opacity:0;width:0;height:0;}
+  .slider{position:absolute;inset:0;background:var(--border);border-radius:24px;cursor:pointer;transition:background .2s;}
+  .slider:before{content:'';position:absolute;width:18px;height:18px;left:3px;bottom:3px;
+                 background:var(--text-dim);border-radius:50%;transition:transform .2s;}
+  input:checked+.slider{background:var(--green-dim);}
+  input:checked+.slider:before{transform:translateX(18px);background:var(--green);}
+  /* ── Zone card ── */
+  .zcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+         padding:1.1rem;margin-bottom:.75rem;}
+  .zhead{display:flex;align-items:center;gap:.75rem;margin-bottom:1rem;}
+  .zbadge{font-family:var(--mono);font-size:.68rem;color:var(--text-dim);
+          background:var(--bg);border:1px solid var(--border);padding:.2rem .5rem;border-radius:2px;}
+  .subsection{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);
+              padding:.85rem;margin-top:.85rem;}
+  .subhead{display:flex;align-items:center;gap:.6rem;margin-bottom:.75rem;}
+  .sublabel{font-family:var(--mono);font-size:.68rem;color:var(--text-dim);text-transform:uppercase;
+            letter-spacing:.08em;flex:1;}
+  /* ── Buttons ── */
+  .btn{font-family:var(--mono);font-size:.78rem;font-weight:600;letter-spacing:.08em;
+       padding:.5rem 1rem;border-radius:var(--r);cursor:pointer;border:1px solid;transition:background .15s;}
+  .btn-green{background:var(--green-dim);color:var(--green);border-color:var(--green-dim);}
+  .btn-green:hover{background:#1e4d2e;}
+  .btn-outline{background:transparent;color:var(--text-dim);border-color:var(--border);}
+  .btn-outline:hover{border-color:var(--green-dim);color:var(--green);}
+  .btn-red{background:transparent;color:var(--red);border-color:#3a2020;}
+  .btn-amber{background:transparent;color:var(--amber);border-color:#3a2000;}
+  .btn-sm{padding:.35rem .75rem;font-size:.72rem;}
+  .btn-row{display:flex;gap:.75rem;margin-top:1.5rem;flex-wrap:wrap;}
+  /* ── DS18 scan ── */
+  .ds18-found{margin-top:.5rem;}
+  .ds18-item{display:flex;align-items:center;gap:.6rem;padding:.4rem 0;
+             border-bottom:1px solid var(--border);font-family:var(--mono);font-size:.78rem;}
+  .ds18-addr{flex:1;color:var(--green);}
+  /* ── Cal display ── */
+  .cal-row{display:flex;align-items:center;gap:.75rem;margin-top:.6rem;}
+  .cal-val{font-family:var(--mono);font-size:.82rem;background:var(--surface2);
+           border:1px solid var(--border);padding:.3rem .65rem;border-radius:var(--r);
+           min-width:64px;text-align:center;}
+  .cal-label{font-size:.72rem;color:var(--text-dim);}
+  /* ── Feedback ── */
+  #save-msg{display:none;margin-top:1rem;padding:.75rem 1rem;background:#14391f;
+            border:1px solid var(--green-dim);border-radius:var(--r);
+            color:var(--green);font-family:var(--mono);font-size:.82rem;}
+  .spinner{display:none;font-family:var(--mono);font-size:.75rem;color:var(--text-dim);}
 </style>
 </head>
 <body>
@@ -82,105 +96,230 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
 <div class="page">
   <h2>Settings</h2>
 
-  <form id="settings-form" action="/settings/save" method="POST">
+  <form id="sf" action="/settings/save" method="POST">
 
-    <h3>Temperature</h3>
-    <div class="range-row">
-      <div class="field"><label>Min (°C)</label>
+    <!-- ── Thresholds ── -->
+    <h3>Temperature (greenhouse air)</h3>
+    <div class="row2">
+      <div class="field"><label>Min °C</label>
         <input type="number" name="min_temp" value="%MIN_TEMP%" step="0.5" min="-10" max="50"></div>
-      <div class="field"><label>Max (°C)</label>
+      <div class="field"><label>Max °C</label>
         <input type="number" name="max_temp" value="%MAX_TEMP%" step="0.5" min="-10" max="50"></div>
     </div>
 
     <h3>Humidity</h3>
-    <div class="range-row">
-      <div class="field"><label>Min (%)</label>
+    <div class="row2">
+      <div class="field"><label>Min %</label>
         <input type="number" name="min_hum" value="%MIN_HUM%" step="1" min="0" max="100"></div>
-      <div class="field"><label>Max (%)</label>
+      <div class="field"><label>Max %</label>
         <input type="number" name="max_hum" value="%MAX_HUM%" step="1" min="0" max="100"></div>
     </div>
 
-    <h3>Soil Moisture</h3>
+    <h3>Soil Moisture (default threshold)</h3>
     <div class="field" style="max-width:160px">
-      <label>Min (%)</label>
+      <label>Min %</label>
       <input type="number" name="min_soil" value="%MIN_SOIL%" step="1" min="0" max="100">
     </div>
 
-    <h3>MQTT Broker</h3>
-    <div class="field"><label>Host / IP</label>
+    <h3>MQTT</h3>
+    <div class="field"><label>Broker IP</label>
       <input type="text" name="mqtt_host" value="%MQTT_HOST%" maxlength="64"></div>
-    <div class="field"><label>Port</label>
-      <input type="number" name="mqtt_port" value="%MQTT_PORT%" min="1" max="65535"
-             style="width:120px"></div>
+    <div class="field" style="max-width:160px"><label>Port</label>
+      <input type="number" name="mqtt_port" value="%MQTT_PORT%" min="1" max="65535"></div>
 
+    <!-- ── External DS18B20 ── -->
+    <h3>External Temperature Sensor</h3>
+    <div class="subsection">
+      <div class="subhead">
+        <span class="sublabel">DS18B20 — outside / ambient</span>
+        <label class="tog">
+          <input type="checkbox" name="ext_en" %EXT_EN%>
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="field"><label>Label</label>
+        <input type="text" name="ext_label" value="%EXT_LABEL%" maxlength="23" placeholder="e.g. Outside"></div>
+      <div class="field"><label>ROM Address</label>
+        <input type="text" id="ext-addr" name="ext_addr" value="%EXT_ADDR%"
+               maxlength="23" placeholder="XX:XX:XX:XX:XX:XX:XX:XX"
+               style="font-family:var(--mono);font-size:.82rem;letter-spacing:.04em">
+      </div>
+      <div style="display:flex;gap:.6rem;align-items:center;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="scanDS18()">Scan Bus</button>
+        <span class="spinner" id="scan-spin">scanning…</span>
+      </div>
+      <div class="ds18-found" id="ds18-results"></div>
+    </div>
+
+    <!-- ── Zones ── -->
     <h3>Watering Zones</h3>
     %ZONE_CARDS%
 
     <div class="btn-row">
-      <button type="submit" class="btn-save">Save Settings</button>
+      <button type="submit" class="btn btn-green">Save Settings</button>
     </div>
-    <div id="save-msg">&#10003; Settings saved to device memory</div>
-
+    <div id="save-msg">&#10003; Saved to device memory</div>
   </form>
 
-  <h3 style="margin-top:2.5rem; color:var(--red); border-color:#3a2020">Factory Reset</h3>
-  <p style="font-size:0.82rem; color:var(--text-dim); margin-bottom:1rem; line-height:1.5">
-    Clears all saved settings including WiFi credentials.<br>
-    Device will reboot into setup mode.
+  <!-- ── Factory reset (outside main form) ── -->
+  <h3 style="color:var(--red);border-color:#3a2020;margin-top:3rem;">Factory Reset</h3>
+  <p style="font-size:.82rem;color:var(--text-dim);margin-bottom:1rem;line-height:1.5">
+    Clears all settings including WiFi credentials. Device reboots into setup mode.
   </p>
   <form action="/settings/reset" method="POST"
-        onsubmit="return confirm('Factory reset? This will erase all settings.')">
-    <button type="submit" class="btn-danger">Factory Reset</button>
+        onsubmit="return confirm('Erase all settings and reboot?')">
+    <button type="submit" class="btn btn-red">Factory Reset</button>
   </form>
 </div>
 
 <script>
-  // AJAX save — no full page reload
-  document.getElementById('settings-form').addEventListener('submit', function(e) {
-    e.preventDefault();
-    const data = new FormData(this);
-    // Manually add unchecked checkboxes (they're omitted from FormData)
-    document.querySelectorAll('input[type=checkbox]').forEach(cb => {
-      if (!cb.checked) data.append(cb.name, 'off');
-    });
-    fetch('/settings/save', { method:'POST', body: new URLSearchParams(data) })
-      .then(r => r.text())
-      .then(() => {
-        const msg = document.getElementById('save-msg');
-        msg.style.display = 'block';
-        setTimeout(() => msg.style.display = 'none', 3000);
-      });
+// ── AJAX save ─────────────────────────────────────────────────
+document.getElementById('sf').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const data = new FormData(this);
+  document.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    if (!cb.checked) data.append(cb.name, 'off');
   });
+  fetch('/settings/save', {method:'POST', body: new URLSearchParams(data)})
+    .then(r => r.text())
+    .then(() => {
+      const m = document.getElementById('save-msg');
+      m.style.display = 'block';
+      setTimeout(() => m.style.display = 'none', 3000);
+    });
+});
+
+// ── DS18B20 bus scan ──────────────────────────────────────────
+function scanDS18() {
+  document.getElementById('scan-spin').style.display = 'inline';
+  document.getElementById('ds18-results').innerHTML  = '';
+  fetch('/settings/ds18-scan')
+    .then(r => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .then(data => {
+      document.getElementById('scan-spin').style.display = 'none';
+      const el = document.getElementById('ds18-results');
+      el.innerHTML = '<p style="font-size:.75rem;color:var(--text-dim);margin-top:.4rem">Bus reported '
+        + data.count + ' device(s)</p>';
+      if (!data.addrs.length) {
+        el.innerHTML += '<p style="color:var(--amber);font-size:.78rem;margin-top:.3rem">'
+          + 'No addresses found — check 4.7k&Omega; pull-up on DATA &rarr; 3.3V</p>';
+        return;
+      }
+      el.innerHTML += data.addrs.map(a =>
+        `<div class="ds18-item">
+           <span class="ds18-addr">${a}</span>
+           <button type="button" class="btn btn-outline btn-sm"
+                   onclick="assignDS18('${a}')">Assign to Ext</button>
+         </div>`
+      ).join('');
+    })
+    .catch(e => {
+      document.getElementById('scan-spin').style.display = 'none';
+      document.getElementById('ds18-results').innerHTML =
+        '<p style="color:var(--red);font-size:.78rem;margin-top:.5rem">Scan failed: ' + e.message + '</p>';
+    });
+}
+
+function assignDS18(addr) {
+  document.getElementById('ext-addr').value = addr;
+}
+
+// ── Soil calibration ──────────────────────────────────────────
+function calSoil(zone, point) {
+  const endpoint = point === 'dry' ? '/settings/soil-cal-dry' : '/settings/soil-cal-wet';
+  const btn = document.getElementById('cal-' + zone + '-' + point);
+  btn.textContent = 'reading…';
+  btn.disabled = true;
+
+  fetch(endpoint, {method:'POST', body:'zone=' + zone,
+        headers:{'Content-Type':'application/x-www-form-urlencoded'}})
+    .then(r => r.json())
+    .then(d => {
+      const key  = point === 'dry' ? 'dry_adc' : 'wet_adc';
+      const disp = document.getElementById('cal-' + zone + '-' + point + '-val');
+      if (disp) disp.textContent = d[key];
+      btn.textContent = point === 'dry' ? 'Mark Dry' : 'Mark Wet';
+      btn.disabled = false;
+    })
+    .catch(() => { btn.textContent = 'Error'; btn.disabled = false; });
+}
 </script>
 </body>
 </html>
 )html";
 
-// ── Helpers ───────────────────────────────────────────────────
-static String buildSettingsZoneCards() {
+// ═══════════════════════════════════════════════════════════════
+//  ZONE CARD BUILDER
+// ═══════════════════════════════════════════════════════════════
+static String buildZoneCards() {
     String html;
     for (uint8_t i = 0; i < CFG_MAX_ZONES; i++) {
         const ZoneConfig& z = appCfg.zones[i];
-        String checked = (i < appCfg.zoneCount && z.enabled) ? "checked" : "";
-        String name    = (i < appCfg.zoneCount) ? String(z.name) : "";
+        bool active = (i < appCfg.zoneCount);
+        String zi   = String(i);
 
-        html += "<div class='zone-card'>"
-                "<div class='zone-header'>"
-                "<span class='zone-num'>ZONE " + String(i + 1) + "</span>"
-                "<label class='toggle'>"
-                "<input type='checkbox' name='z" + String(i) + "_en' " + checked + ">"
-                "<span class='slider'></span></label></div>"
-                "<div class='field'><label>Zone name</label>"
-                "<input type='text' name='z" + String(i) + "_name' value='" + name +
-                "' maxlength='23' placeholder='e.g. Raised Bed " + String(i+1) + "'>"
-                "</div></div>";
+        // ── Zone card wrapper ─────────────────────────────────
+        html += "<div class='zcard'>";
+        html += "<div class='zhead'>";
+        html += "<span class='zbadge'>ZONE " + String(i+1) + "</span>";
+        html += "<div class='field' style='flex:1;margin:0'>"
+                "<input type='text' name='z" + zi + "_name' value='" +
+                String(active ? z.name : "") +
+                "' maxlength='23' placeholder='Zone name'></div>";
+        html += "</div>"; // zhead
+
+        // ── Relay subsection ──────────────────────────────────
+        html += "<div class='subsection'>";
+        html += "<div class='subhead'><span class='sublabel'>&#9654; Relay</span>"
+                "<label class='tog'><input type='checkbox' name='z" + zi + "_rly_en' " +
+                String(z.relayEnabled ? "checked" : "") + "><span class='slider'></span></label></div>";
+        html += "<div class='field' style='max-width:140px'><label>Pin</label>"
+                "<input type='number' name='z" + zi + "_rly_pin' value='" +
+                String(z.relayPin) + "' min='0' max='39'></div>";
+        html += "</div>"; // subsection relay
+
+        // ── Soil subsection ───────────────────────────────────
+        html += "<div class='subsection'>";
+        html += "<div class='subhead'><span class='sublabel'>&#127807; Soil Sensor</span>"
+                "<label class='tog'><input type='checkbox' name='z" + zi + "_soil_en' " +
+                String(z.soilEnabled ? "checked" : "") + "><span class='slider'></span></label></div>";
+        html += "<div class='field' style='max-width:140px'><label>ADC Pin</label>"
+                "<input type='number' name='z" + zi + "_soil_pin' value='" +
+                String(z.soilPin) + "' min='0' max='39'></div>";
+
+        // Calibration UI
+        html += "<div style='margin-top:.6rem'>";
+        html += "<div style='font-size:.72rem;font-family:var(--mono);color:var(--text-dim);"
+                "text-transform:uppercase;letter-spacing:.08em;margin-bottom:.5rem'>Calibration</div>";
+        html += "<div class='cal-row'>"
+                "<button type='button' class='btn btn-outline btn-sm' "
+                "id='cal-" + zi + "-dry' onclick=\"calSoil(" + zi + ",'dry')\">Mark Dry</button>"
+                "<div class='cal-val' id='cal-" + zi + "-dry-val'>" + String(z.soilAdcDry) + "</div>"
+                "<span class='cal-label'>dry ADC</span></div>";
+        html += "<div class='cal-row' style='margin-top:.4rem'>"
+                "<button type='button' class='btn btn-amber btn-sm' "
+                "id='cal-" + zi + "-wet' onclick=\"calSoil(" + zi + ",'wet')\">Mark Wet</button>"
+                "<div class='cal-val' id='cal-" + zi + "-wet-val'>" + String(z.soilAdcWet) + "</div>"
+                "<span class='cal-label'>wet ADC</span></div>";
+        html += "<p style='font-size:.72rem;color:var(--text-dim);margin-top:.6rem;line-height:1.4'>"
+                "Hold sensor in dry air &rarr; Mark Dry. Submerge in water &rarr; Mark Wet.</p>";
+        html += "</div>"; // calibration
+        html += "</div>"; // subsection soil
+
+        html += "</div>"; // zcard
     }
     return html;
 }
 
-// ── Handlers ──────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════
+//  PAGE HANDLER
+// ═══════════════════════════════════════════════════════════════
 static void handleSettingsGet(AsyncWebServerRequest* req) {
     String html = FPSTR(SETTINGS_HTML);
+
     html.replace("%MIN_TEMP%",  String(appCfg.minTempC, 1));
     html.replace("%MAX_TEMP%",  String(appCfg.maxTempC, 1));
     html.replace("%MIN_HUM%",   String(appCfg.minHumidityPct, 0));
@@ -188,14 +327,31 @@ static void handleSettingsGet(AsyncWebServerRequest* req) {
     html.replace("%MIN_SOIL%",  String(appCfg.minSoilMoisturePct, 0));
     html.replace("%MQTT_HOST%", String(appCfg.mqttHost));
     html.replace("%MQTT_PORT%", String(appCfg.mqttPort));
-    html.replace("%ZONE_CARDS%", buildSettingsZoneCards());
+
+    html.replace("%EXT_EN%",    appCfg.extTempEnabled ? "checked" : "");
+    html.replace("%EXT_LABEL%", String(appCfg.extTempLabel));
+
+    char addrStr[24] = "";
+    if (!ds18AddrIsEmpty(appCfg.extTempAddr))
+        ds18AddrToStr(appCfg.extTempAddr, addrStr, sizeof(addrStr));
+    html.replace("%EXT_ADDR%", String(addrStr));
+
+    html.replace("%ZONE_CARDS%", buildZoneCards());
     req->send(200, "text/html", html);
 }
 
+// ═══════════════════════════════════════════════════════════════
+//  SAVE HANDLER
+// ═══════════════════════════════════════════════════════════════
 static void handleSettingsSave(AsyncWebServerRequest* req) {
-    auto getF = [&](const char* key, float fb) -> float {
-        return req->hasParam(key, true) ?
-               req->getParam(key, true)->value().toFloat() : fb;
+    auto getF = [&](const char* k, float fb) {
+        return req->hasParam(k, true) ? req->getParam(k, true)->value().toFloat() : fb;
+    };
+    auto getS = [&](const char* k) -> String {
+        return req->hasParam(k, true) ? req->getParam(k, true)->value() : String("");
+    };
+    auto getBool = [&](const char* k) -> bool {
+        return req->hasParam(k, true) && req->getParam(k, true)->value() != "off";
     };
 
     appCfg.minTempC           = getF("min_temp",  appCfg.minTempC);
@@ -205,44 +361,103 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
     appCfg.minSoilMoisturePct = getF("min_soil",  appCfg.minSoilMoisturePct);
 
     if (req->hasParam("mqtt_host", true))
-        strlcpy(appCfg.mqttHost,
-                req->getParam("mqtt_host", true)->value().c_str(),
-                sizeof(appCfg.mqttHost));
+        strlcpy(appCfg.mqttHost, req->getParam("mqtt_host",true)->value().c_str(), sizeof(appCfg.mqttHost));
     if (req->hasParam("mqtt_port", true))
-        appCfg.mqttPort = (uint16_t)req->getParam("mqtt_port", true)->value().toInt();
+        appCfg.mqttPort = (uint16_t)req->getParam("mqtt_port",true)->value().toInt();
 
+    // External DS18B20
+    appCfg.extTempEnabled = getBool("ext_en");
+    String extLabel = getS("ext_label");
+    if (extLabel.length()) strlcpy(appCfg.extTempLabel, extLabel.c_str(), sizeof(appCfg.extTempLabel));
+    String extAddr = getS("ext_addr");
+    extAddr.trim();
+    if (extAddr.length() == 23)   // "XX:XX:XX:XX:XX:XX:XX:XX"
+        ds18StrToAddr(extAddr.c_str(), appCfg.extTempAddr);
+
+    // Zones
+    appCfg.zoneCount = CFG_MAX_ZONES;
     for (uint8_t i = 0; i < CFG_MAX_ZONES; i++) {
-        char nameKey[12], enKey[10];
-        snprintf(nameKey, sizeof(nameKey), "z%d_name", i);
-        snprintf(enKey,   sizeof(enKey),   "z%d_en",   i);
-        if (req->hasParam(nameKey, true))
-            strlcpy(appCfg.zones[i].name,
-                    req->getParam(nameKey, true)->value().c_str(),
-                    sizeof(appCfg.zones[i].name));
-        // checkbox: present = checked (ON), absent or "off" = unchecked
-        String enVal = req->hasParam(enKey, true) ?
-                       req->getParam(enKey, true)->value() : "off";
-        appCfg.zones[i].enabled = (enVal != "off");
+        char k[20];
+        snprintf(k, sizeof(k), "z%d_name",     i);
+        String nm = getS(k); if (nm.length()) strlcpy(appCfg.zones[i].name, nm.c_str(), sizeof(appCfg.zones[i].name));
+
+        snprintf(k, sizeof(k), "z%d_rly_en",   i); appCfg.zones[i].relayEnabled = getBool(k);
+        snprintf(k, sizeof(k), "z%d_rly_pin",  i); if (req->hasParam(k,true)) appCfg.zones[i].relayPin  = (uint8_t)req->getParam(k,true)->value().toInt();
+        snprintf(k, sizeof(k), "z%d_soil_en",  i); appCfg.zones[i].soilEnabled  = getBool(k);
+        snprintf(k, sizeof(k), "z%d_soil_pin", i); if (req->hasParam(k,true)) appCfg.zones[i].soilPin   = (uint8_t)req->getParam(k,true)->value().toInt();
     }
 
     cfgSave(appCfg);
     req->send(200, "text/plain", "saved");
+    scheduleReboot(3000);
 }
 
+// ═══════════════════════════════════════════════════════════════
+//  CALIBRATION ENDPOINTS
+// ═══════════════════════════════════════════════════════════════
+static void handleSoilCalDry(AsyncWebServerRequest* req) {
+    if (!req->hasParam("zone", true)) { req->send(400); return; }
+    uint8_t zi = req->getParam("zone", true)->value().toInt();
+    if (zi >= CFG_MAX_ZONES) { req->send(400); return; }
+    int raw = soilReadRaw(appCfg.zones[zi].soilPin);
+    appCfg.zones[zi].soilAdcDry = raw;
+    cfgSave(appCfg);
+    req->send(200, "application/json",
+        "{\"zone\":" + String(zi) + ",\"dry_adc\":" + String(raw) + "}");
+}
+
+static void handleSoilCalWet(AsyncWebServerRequest* req) {
+    if (!req->hasParam("zone", true)) { req->send(400); return; }
+    uint8_t zi = req->getParam("zone", true)->value().toInt();
+    if (zi >= CFG_MAX_ZONES) { req->send(400); return; }
+    int raw = soilReadRaw(appCfg.zones[zi].soilPin);
+    appCfg.zones[zi].soilAdcWet = raw;
+    cfgSave(appCfg);
+    req->send(200, "application/json",
+        "{\"zone\":" + String(zi) + ",\"wet_adc\":" + String(raw) + "}");
+}
+
+// ── DS18B20 bus scan ──────────────────────────────────────────
+static void handleDS18Scan(AsyncWebServerRequest* req) {
+    uint8_t addrs[8][8];
+    uint8_t found = ds18ScanBus(addrs, 8);
+
+    // Log to Serial regardless of USB connection (appears in WebSerial too)
+    Serial.printf("[DS18B20] Scan: %d device(s) found\n", found);
+
+
+    String json = "{\"count\":" + String(found) + ",\"addrs\":[";
+    for (uint8_t i = 0; i < found; i++) {
+        char s[24];
+        ds18AddrToStr(addrs[i], s, sizeof(s));
+        if (i) json += ",";
+        json += "\"" + String(s) + "\"";
+    }
+    json += "]}";
+    req->send(200, "application/json", json);
+}
+
+// ── Factory reset ─────────────────────────────────────────────
 static void handleFactoryReset(AsyncWebServerRequest* req) {
     req->send(200, "text/html",
         "<html><body style='background:#0e1210;color:#f87171;font-family:monospace;"
-        "display:flex;align-items:center;justify-content:center;height:100vh;'>"
+        "display:flex;align-items:center;justify-content:center;height:100vh'>"
         "<div style='text-align:center'><div style='font-size:2rem'>&#9888;</div>"
-        "<p>Resetting and rebooting...</p></div></body></html>");
+        "<p>Resetting and rebooting…</p></div></body></html>");
     delay(1000);
     cfgErase();
     ESP.restart();
 }
 
-// ── Register ──────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════
+//  REGISTER
+// ═══════════════════════════════════════════════════════════════
 void setupSettingsHandler(AsyncWebServer& server) {
-    server.on("/settings",       HTTP_GET,  handleSettingsGet);
-    server.on("/settings/save",  HTTP_POST, handleSettingsSave);
-    server.on("/settings/reset", HTTP_POST, handleFactoryReset);
+    server.on("/settings/save",        HTTP_POST, handleSettingsSave);
+    server.on("/settings/reset",       HTTP_POST, handleFactoryReset);
+    server.on("/settings/soil-cal-dry",HTTP_POST, handleSoilCalDry);
+    server.on("/settings/soil-cal-wet",HTTP_POST, handleSoilCalWet);
+    server.on("/settings/ds18-scan",   HTTP_GET,  handleDS18Scan);
+
+    server.on("/settings",             HTTP_GET,  handleSettingsGet);
 }
