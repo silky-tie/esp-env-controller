@@ -229,7 +229,7 @@ function refreshData() {
     setVal('pressure',  d.pressure);
     setVal('ext-temp',  d.ext_temp);
     setVal('soil',      d.soil);
-    setVal('light', d.light);
+    setVal('light', d.lux);
     document.getElementById('uptime').textContent = d.uptime;
  
     // Update relay states (d.relay is an array)
