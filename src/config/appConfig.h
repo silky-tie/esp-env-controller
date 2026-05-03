@@ -50,6 +50,9 @@ struct AppConfig {
     uint16_t mqttPort;
     bool    mqttEnabled;
 
+    // ── Grafana link ───────────────────────────────────────────
+    char grafanaUrl[128];
+
     // ── Thresholds ────────────────────────────────────────────
     float   minTempC;
     float   maxTempC;
@@ -68,6 +71,9 @@ struct AppConfig {
 
     // ── Flags ─────────────────────────────────────────────────
     bool    configured;   // false = first boot, show setup portal
+
+    //Display Settings
+    bool sparkEnabled; //show sparkline graphs on display
 };
 
 // ── NVS interface ─────────────────────────────────────────────

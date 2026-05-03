@@ -35,6 +35,7 @@ unsigned long    lastMqttAttempt  = 0;
 float            t_airTemp        = NAN;
 float            t_humidity       = NAN;
 float            t_pressure       = NAN;
+float            t_lux            = NAN;
 float t_soilMoisture[CFG_MAX_ZONES] = { NAN, NAN, NAN, NAN };
 float            t_extTemp        = NAN;
 bool             debugEnabled     = false;

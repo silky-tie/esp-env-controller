@@ -31,6 +31,7 @@ void mqttPublishTelemetry() {
     doc["air_temp"]  = t_airTemp;
     doc["humidity"]  = t_humidity;
     doc["pressure"]  = t_pressure;
+    doc["light_lux"] = t_lux;
 
     // ── External temp — only include key if enabled ────────────
     if (appCfg.extTempEnabled)

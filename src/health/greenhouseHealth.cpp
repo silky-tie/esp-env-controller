@@ -8,8 +8,6 @@
 extern PersistentFault faultAirTemp;
 extern PersistentFault faultHumidity;
 
-
-
 // Phase 2: uncomment as added
 // extern PersistentFault faultSoilDry;
 
@@ -36,7 +34,6 @@ GreenhouseHealth evaluateGreenhouseHealth() {
 
     // ── WARNING-level conditions ─────────────────────────────
     // (placeholder for future sensors)
-    // e.g. if (faultSoilLow.active)  return GH_WARNING;
 
     return GH_OK;
 }

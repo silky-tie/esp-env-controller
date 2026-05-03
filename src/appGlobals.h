@@ -114,6 +114,8 @@ extern float t_humidity;
 extern float t_pressure;
 // External DS18B20
 extern float t_extTemp;
+//light
+extern float t_lux;
 // Per-zone soil (index = zone number)
 extern float t_soilMoisture[CFG_MAX_ZONES];   // zone-0 alias kept for backwards compat
 

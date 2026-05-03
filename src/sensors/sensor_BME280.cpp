@@ -4,6 +4,7 @@
 #include <Wire.h>
 #include <Adafruit_BME280.h>
 #include <Adafruit_Sensor.h>
+#include <WebSerial.h>
 
 // ── Internal state ────────────────────────────────────────────
 static Adafruit_BME280 bme;
@@ -24,6 +25,13 @@ void setupBME280() {
         bmeInitOK = false;
         return;
     }
+
+    //Temp diagnostic scan for debugging (comment out in production)
+    WebSerial.printf("[I2C] BME280 init: %s\n", bmeInitOK ? "OK" : "FAILED");
+        Wire.beginTransmission(0x76); WebSerial.printf("[I2C] 0x76: %d\n", Wire.endTransmission());
+        Wire.beginTransmission(0x77); WebSerial.printf("[I2C] 0x77: %d\n", Wire.endTransmission());
+        Wire.beginTransmission(0x23); WebSerial.printf("[I2C] 0x23: %d\n", Wire.endTransmission());
+        Wire.beginTransmission(0x5C); WebSerial.printf("[I2C] 0x5C: %d\n", Wire.endTransmission());
 
     // Indoor/greenhouse mode: higher oversampling, filter for stability
     bme.setSampling(

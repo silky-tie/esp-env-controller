@@ -24,6 +24,12 @@ void cfgDefaults(AppConfig& cfg) {
     cfg.mqttPort    = 1883;
     cfg.mqttEnabled = true;
 
+    //Grafana
+    strlcpy(cfg.grafanaUrl, "http://", sizeof(cfg.grafanaUrl));
+
+    //Display settings
+    cfg.sparkEnabled = true; //show sparkline graphs on display
+
     // Thresholds — sensible defaults for a temperate greenhouse
     cfg.minTempC           = 5.0f;
     cfg.maxTempC           = 35.0f;
@@ -86,6 +92,12 @@ void cfgLoad(AppConfig& cfg) {
     cfg.mqttPort    = prefs.getUShort("mqtt_port",    cfg.mqttPort);
     cfg.mqttEnabled = prefs.getBool  ("mqtt_en",      cfg.mqttEnabled);
 
+    // Grafana
+    prefs.getString("grafana_url",   cfg.grafanaUrl,   sizeof(cfg.grafanaUrl));
+
+    //Display settings
+    cfg.sparkEnabled = prefs.getBool("spark_en", true);
+
     // Thresholds
     cfg.minTempC           = prefs.getFloat("min_temp",  cfg.minTempC);
     cfg.maxTempC           = prefs.getFloat("max_temp",  cfg.maxTempC);
@@ -137,6 +149,10 @@ void cfgSave(const AppConfig& cfg) {
     prefs.putString ("mqtt_host", cfg.mqttHost);
     prefs.putUShort ("mqtt_port", cfg.mqttPort);
     prefs.putBool   ("mqtt_en",   cfg.mqttEnabled);
+
+    prefs.putString("grafana_url", cfg.grafanaUrl);
+
+    prefs.putBool("spark_en", cfg.sparkEnabled);
 
     prefs.putFloat("min_temp",  cfg.minTempC);
     prefs.putFloat("max_temp",  cfg.maxTempC);

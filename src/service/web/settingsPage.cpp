@@ -4,6 +4,7 @@
 #include "sensors/sensor_soil.h"
 #include "service/reboot.h"
 #include <Arduino.h>
+#include <Wire.h>
 
 // ═══════════════════════════════════════════════════════════════
 //  HTML
@@ -27,6 +28,10 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
   header h1{font-family:var(--mono);font-size:.95rem;color:var(--green);letter-spacing:.08em;}
   a.back{font-family:var(--mono);font-size:.75rem;color:var(--text-dim);text-decoration:none;margin-left:auto;}
   a.back:hover{color:var(--green);}
+  a.settings-link{font-family:var(--mono);font-size:.72rem;color:var(--text-dim);
+                  text-decoration:none;margin-left:.75rem;padding:.25rem .75rem;
+                  border:1px solid var(--border);border-radius:2px;}
+  a.settings-link:hover{color:var(--green);border-color:var(--green-dim);}
   .page{max-width:520px;margin:0 auto;padding:2rem 1.5rem;}
   h2{font-size:1.1rem;margin-bottom:1.8rem;}
   h3{font-size:.78rem;font-family:var(--mono);letter-spacing:.1em;color:var(--text-dim);
@@ -91,6 +96,7 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
 <body>
 <header>
   <h1>&#9650; ESP-BOTANIC</h1>
+  <a href="/update" target="_blank" class="settings-link">UpdateOTA</a>
   <a class="back" href="/">&#8592; Dashboard</a>
 </header>
 <div class="page">
@@ -126,6 +132,23 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
       <input type="text" name="mqtt_host" value="%MQTT_HOST%" maxlength="64"></div>
     <div class="field" style="max-width:160px"><label>Port</label>
       <input type="number" name="mqtt_port" value="%MQTT_PORT%" min="1" max="65535"></div>
+      <div class="field"><label>Grafana URL</label>
+    <input type="text" name="grafana_url" value="%GRAFANA_URL%" maxlength="127"
+         placeholder="http://192.168.1.x:3000/d/espbotanic-v1"></div>
+
+    <h3>Dashboard display settings</h3>
+    <div class="subsection">
+      <div class="subhead">
+        <span class="sublabel">&#9195; Sensor sparklines</span>
+        <label class="tog">
+          <input type="checkbox" name="spark_en" %SPARK_EN%>
+          <span class="slider"></span>
+        </label>
+      </div>
+      <p style="font-size:.72rem;color:var(--text-dim);margin-top:.5rem;line-height:1.4">
+      Show 4-hour trend graphs inside sensor cards. Uses ~2KB RAM per sensor.
+      </p>
+    </div>
 
     <!-- ── External DS18B20 ── -->
     <h3>External Temperature Sensor</h3>
@@ -327,6 +350,9 @@ static void handleSettingsGet(AsyncWebServerRequest* req) {
     html.replace("%MIN_SOIL%",  String(appCfg.minSoilMoisturePct, 0));
     html.replace("%MQTT_HOST%", String(appCfg.mqttHost));
     html.replace("%MQTT_PORT%", String(appCfg.mqttPort));
+    html.replace("%GRAFANA_URL%", String(appCfg.grafanaUrl));
+
+    html.replace("%SPARK_EN%", appCfg.sparkEnabled ? "checked" : "");
 
     html.replace("%EXT_EN%",    appCfg.extTempEnabled ? "checked" : "");
     html.replace("%EXT_LABEL%", String(appCfg.extTempLabel));
@@ -364,6 +390,11 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
         strlcpy(appCfg.mqttHost, req->getParam("mqtt_host",true)->value().c_str(), sizeof(appCfg.mqttHost));
     if (req->hasParam("mqtt_port", true))
         appCfg.mqttPort = (uint16_t)req->getParam("mqtt_port",true)->value().toInt();
+    
+        String gurl = getS("grafana_url");
+    if (gurl.length()) strlcpy(appCfg.grafanaUrl, gurl.c_str(), sizeof(appCfg.grafanaUrl));
+
+    appCfg.sparkEnabled = getBool("spark_en");
 
     // External DS18B20
     appCfg.extTempEnabled = getBool("ext_en");
@@ -437,6 +468,21 @@ static void handleDS18Scan(AsyncWebServerRequest* req) {
     req->send(200, "application/json", json);
 }
 
+// I2C scan endpoint for debugging ------------------------------------
+static void handleI2CScan(AsyncWebServerRequest* req) {
+  Wire.begin(21, 22); 
+  String result = "I2C scan:\n";
+    for (uint8_t addr = 1; addr < 127; addr++) {
+        Wire.beginTransmission(addr);
+        if (Wire.endTransmission() == 0) {
+            char line[32];
+            snprintf(line, sizeof(line), "  0x%02X — found\n", addr);
+            result += line;
+        }
+    }
+    req->send(200, "text/plain", result);
+}
+
 // ── Factory reset ─────────────────────────────────────────────
 static void handleFactoryReset(AsyncWebServerRequest* req) {
     req->send(200, "text/html",
@@ -458,6 +504,7 @@ void setupSettingsHandler(AsyncWebServer& server) {
     server.on("/settings/soil-cal-dry",HTTP_POST, handleSoilCalDry);
     server.on("/settings/soil-cal-wet",HTTP_POST, handleSoilCalWet);
     server.on("/settings/ds18-scan",   HTTP_GET,  handleDS18Scan);
+    server.on("/settings/i2c-scan", HTTP_GET, handleI2CScan);
 
     server.on("/settings",             HTTP_GET,  handleSettingsGet);
 }

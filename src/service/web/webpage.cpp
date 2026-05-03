@@ -4,6 +4,7 @@
 #include "config/appConfig.h"
 #include "health/greenhouseHealth.h"
 #include "output/relay.h"
+#include "service/web/sparkline.h"
 #include <Arduino.h>
 #include <WiFi.h>
 
@@ -61,6 +62,7 @@ static void handleDashboard(AsyncWebServerRequest* req) {
     html.replace("%FIRM%",      FW_VERSION);
     html.replace("%HARDWARE%",  HARDWARE_NAME);
     html.replace("%HEALTH%",    ghHealthStr(greenhouseHealth));
+    html.replace("%GRAFANA_URL%", String(appCfg.grafanaUrl));
 
     html.replace("%AIR_TEMP%",  fmtFloat(t_airTemp,  1));
     html.replace("%HUMIDITY%",  fmtFloat(t_humidity, 1));
@@ -68,6 +70,7 @@ static void handleDashboard(AsyncWebServerRequest* req) {
     html.replace("%EXT_TEMP%",  fmtFloat(t_extTemp,  1));
     html.replace("%EXT_LABEL%", String(appCfg.extTempLabel));
     html.replace("%EXT_ENABLED%", appCfg.extTempEnabled ? "block" : "none");
+    html.replace("%LIGHT%", fmtFloat(t_lux, 0));
     html.replace("%TEMP_MIN%",  String(appCfg.minTempC, 1));
     html.replace("%TEMP_MAX%",  String(appCfg.maxTempC, 1));
     html.replace("%RELAY_ZONES%", buildRelayZones());
@@ -114,10 +117,14 @@ static void handleDataJson(AsyncWebServerRequest* req) {
     json += "\"humidity\":"  + (isnan(t_humidity)     ? String("null") : String(t_humidity, 1)) + ",";
     json += "\"pressure\":"  + (isnan(t_pressure)     ? String("null") : String(t_pressure, 1)) + ",";
     json += "\"ext_temp\":"  + (isnan(t_extTemp)      ? String("null") : String(t_extTemp, 1))  + ",";
+    json += "\"lux\":"       + (isnan(t_lux)          ? String("null") : String(t_lux, 0))       + ",";
     json += "\"soil\":"      + (isnan(t_soilMoisture[0]) ? String("null") : String(t_soilMoisture[0], 0)) + ",";
     json += "\"relay\":"     + relays + ",";
     json += "\"health\":\""  + String(ghHealthStr(greenhouseHealth)) + "\",";
     json += "\"uptime\":\""  + uptimeStr() + "\"" + ",";
+    // handleDataJson() in webpage.cpp — add one field:
+    json += "\"spark_en\":" + String(appCfg.sparkEnabled ? "true" : "false") + ",";
+
     // Per-zone soil array
     json += "\"soil_zones\":[";
     for (uint8_t i = 0; i < appCfg.zoneCount; i++) {
@@ -136,8 +143,46 @@ static void handleDataJson(AsyncWebServerRequest* req) {
     req->send(200, "application/json", json);
 }
 
+// ── GET /spark ────────────────────────────────────────────────
+static void handleSparkJson(AsyncWebServerRequest* req) {
+    auto appendBuf = [](String& j, const SparkBuffer& buf) {
+        float tmp[SPARKLINE_POINTS];
+        uint16_t n = buf.ordered(tmp, SPARKLINE_POINTS);
+        j += "[";
+        for (uint16_t i = 0; i < n; i++) {
+            if (i) j += ",";
+            j += isnan(tmp[i]) ? "null" : String(tmp[i], 1);
+        }
+        j += "]";
+    };
+ 
+    String json;
+    json.reserve(SPARKLINE_POINTS * 6);
+    json += "{";
+    json += "\"temp\":";  appendBuf(json, sparkTemp);
+    json += ",\"hum\":";  appendBuf(json, sparkHumidity);
+    json += ",\"ext\":";  appendBuf(json, sparkExtTemp);
+    json += ",\"lux\":";  appendBuf(json, sparkLux);
+    json += ",\"pressure\":"; appendBuf(json, sparkPressure);
+    json += ",\"soil\":{";
+    bool first = true;
+    for (uint8_t i = 0; i < appCfg.zoneCount && i < 4; i++) {
+        if (!appCfg.zones[i].soilEnabled) continue;
+        if (!first) json += ",";
+        json += "\"" + String(i) + "\":";
+        appendBuf(json, sparkSoil[i]);
+        first = false;
+    }
+    json += "}}";
+ 
+    AsyncWebServerResponse* r = req->beginResponse(200, "application/json", json);
+    r->addHeader("Cache-Control", "no-cache");
+    req->send(r);
+}
+
 void setupWebHandlers(AsyncWebServer& server) {
     server.on("/",      HTTP_GET,  handleDashboard);
     server.on("/relay", HTTP_POST, handleRelayPost);
+    server.on("/spark", HTTP_GET, handleSparkJson);
     server.on("/data",  HTTP_GET,  handleDataJson);
 }

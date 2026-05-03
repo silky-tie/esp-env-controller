@@ -37,13 +37,6 @@ greenhouse/
         └── htmlTemplate.h      ← Inline HTML
 ```
 
-## Phase 1 Bring-Up Order
-
-1. **BME280 only** — Set `ENABLE_SOIL false` in main.cpp. Flash and check WebSerial + webpage.
-2. **Add soil sensor** — Set `ENABLE_SOIL true`. One new file, one new health rule.
-3. **Add relay** — Already wired, just enable `ENABLE_RELAY true`.
-4. **Add LCD** — Phase 2. Set `ENABLE_LCD true`.
-
 ## Adding a New Sensor (pattern)
 
 1. Create `sensors/sensor_MYNAME.h/.cpp`
@@ -51,3 +44,36 @@ greenhouse/
 3. In `main.cpp`: add a `SensorSlot` to `sensorSlots[]`
 4. Optionally add a `HealthRule` to `healthRules[]`
 5. Nothing else changes.
+
+## Adding a link to webpage (e.g. Grafana) without hardcoding
+1. Add to config/appConfig.h in AppConfig struct
+    char grafanaUrl[128];
+2. appConfig.cpp
+    In cfgDefaults():
+    ```cppstrlcpy(cfg.grafanaUrl, "http://192.168.1.x:3000/d/espbotanic-v1", sizeof(cfg.grafanaUrl));```
+    In cfgLoad():
+    ```cppprefs.getString("grafana_url", cfg.grafanaUrl, sizeof(cfg.grafanaUrl));```
+    In cfgSave():
+    ```cppprefs.putString("grafana_url", cfg.grafanaUrl);```
+3. service/web/settingsPage.cpp
+    For the box to input the link:
+    ```
+    <h3>Links</h3>
+    <div class="field"><label>Grafana URL</label>
+     <input type="text" name="grafana_url" value="%GRAFANA_URL%" maxlength="127"
+         placeholder="http://192.168.1.x:3000/d/espbotanic-v1"></div>
+    ```
+
+    In handleSettingsGet():
+    ```cpphtml.replace("%GRAFANA_URL%", String(appCfg.grafanaUrl));```
+    In handleSettingsSave():
+    ```cppString gurl = getS("grafana_url");
+    if (gurl.length()) strlcpy(appCfg.grafanaUrl, gurl.c_str(), sizeof(appCfg.grafanaUrl));```
+
+4. service/web/htmlTemplate.h
+    In location 
+    ```<a href="%GRAFANA_URL%" target="_blank" class="settings-link">Grafana &#8599;</a>```
+5. And then to manage the URL in service/web/webpage.cpp
+    in handleDashboard():
+    ```html.replace("%GRAFANA_URL%", String(appCfg.grafanaUrl));```
+

@@ -19,6 +19,7 @@
 #include "sensors/SensorRegistry.h"
 #include "health/healthMonitor.h"
 #include "health/greenhouseHealth.h"
+#include "service/web/sparkline.h"
 
 #if ENABLE_BME280
   #include "sensors/sensor_BME280.h"
@@ -28,6 +29,9 @@
 #endif
 #if ENABLE_SOIL
   #include "sensors/sensor_soil.h"
+#endif
+#if ENABLE_BH1750
+  #include "sensors/sensor_BH1750.h"
 #endif
 #if ENABLE_RELAY
   #include "output/relay.h"
@@ -56,6 +60,12 @@ static bool readExtTemp(SensorSlot& slot) {
         return false;
     return ds18ReadByAddr(slot, appCfg.extTempAddr);
 }
+#endif
+
+// ── LUX SENSOR SLOT ───────────────────────────────────────────
+
+#if ENABLE_BH1750
+static SensorSlot slotLight = { "bh1750_lux", NAN, false, 0, SENSOR_POLL_INTERVAL_MS, readBH1750 };
 #endif
 
 #if ENABLE_SOIL
@@ -136,12 +146,17 @@ static void syncTelemetry() {
 #if ENABLE_DS18
     t_extTemp  = slotExtTemp.ok  ? slotExtTemp.value  : NAN;
 #endif
+#if ENABLE_BH1750
+    t_lux = slotLight.ok ? slotLight.value : NAN;
+#endif
 #if ENABLE_SOIL
     for (uint8_t i = 0; i < appCfg.zoneCount && i < CFG_MAX_ZONES; i++) {
         t_soilMoisture[i] = (appCfg.zones[i].soilEnabled && soilSlots[i].ok)
                             ? soilSlots[i].value : NAN;
     }
 #endif
+sparkPush(t_airTemp, t_humidity, t_extTemp,
+          t_soilMoisture, appCfg.zoneCount, t_lux, t_pressure);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -157,6 +172,9 @@ void setupNode() {
     ds18Setup();
     slotExtTemp.readFn = readExtTemp;
 #endif
+#if ENABLE_BH1750
+    setupBH1750();
+#endif
 #if ENABLE_SOIL
     setupSoil();
 #endif
@@ -170,6 +188,9 @@ void setupNode() {
 #endif
 #if ENABLE_DS18
     s_slotPtrs[sensorSlotCount++] = &slotExtTemp;
+#endif
+#if ENABLE_BH1750
+    s_slotPtrs[sensorSlotCount++] = &slotLight;
 #endif
  
     // ── Per-zone setup ────────────────────────────────────────
@@ -226,6 +247,7 @@ void setupNode() {
     }
 
 #endif
+
 #if ENABLE_SOIL
     for (uint8_t i = 0; i < appCfg.zoneCount && i < CFG_MAX_ZONES; i++) {
         if (!appCfg.zones[i].soilEnabled) continue;

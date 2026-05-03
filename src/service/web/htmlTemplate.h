@@ -58,6 +58,11 @@ static const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
               line-height:1;color:var(--text);}
   .card-value .unit{font-size:1rem;font-weight:400;color:var(--text-dim);margin-left:.25rem;}
   .card-sub{font-size:.72rem;color:var(--text-dim);margin-top:.5rem;font-family:var(--mono);}
+  /* ── Spark layout ── */
+  .card-inner{display:flex;align-items:center;justify-content:space-between;gap:.5rem;}
+  .card-inner .card-text{flex:1;min-width:0;}
+  .spark-wrap{flex-shrink:0;width:80px;height:28px;opacity:.7;}
+  .spark-wrap svg{display:block;}
  
   /* ── Relay card ── */
   .card-relay{grid-column:1/-1;}
@@ -101,6 +106,7 @@ static const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
   <h1>&#9650; ESP-BOTANIC</h1>
   <span class="meta">%DEVICE% &nbsp;/&nbsp; %FIRM%</span>
   <span class="health-badge health-%HEALTH%">%HEALTH%</span>
+  <a href="%GRAFANA_URL%" target="_blank" class="settings-link">Grafana &#8599;</a>
   <a href="/settings" class="settings-link">Settings</a>
 </header>
  
@@ -109,29 +115,59 @@ static const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
   <!-- Greenhouse air temp -->
   <div class="card">
     <div class="card-label">Air Temperature</div>
-    <div class="card-value" id="air-temp">%AIR_TEMP%<span class="unit">°C</span></div>
-    <div class="card-sub">Range: %TEMP_MIN% – %TEMP_MAX% °C</div>
+    <div class="card-inner">
+      <div class="card-text">
+        <div class="card-value" id="air-temp">%AIR_TEMP%<span class="unit">°C</span></div>
+        <div class="card-sub">Range: %TEMP_MIN% – %TEMP_MAX% °C</div>
+      </div>
+      <div class="spark-wrap" style="display:none"><div id="spark-temp" style="width:80px;height:28px"></div></div>
+    </div>
   </div>
  
+  
+  <!-- Humidity -->
+  <div class="card">
+  <div class="card-label">Relative Humidity</div>
+  <div class="card-inner">
+    <div class="card-text">
+      <div class="card-value" id="humidity">%HUMIDITY%<span class="unit">%</span></div>
+    </div>
+    <div class="spark-wrap" style="display:none"><div id="spark-hum" style="width:80px;height:28px"></div></div>
+  </div>
+  </div>
+  
+  <!-- Pressure -->
+  <div class="card">
+  <div class="card-label">Pressure</div>
+  <div class="card-inner">
+    <div class="card-text">
+      <div class="card-value" id="pressure">%PRESSURE%<span class="unit">hPa</span></div>
+    </div>
+    <div class="spark-wrap" style="display:none"><div id="spark-pressure" style="width:80px;height:28px"></div></div>
+  </div>
+  </div>
+  
   <!-- External temp — shown only when enabled -->
   <div class="card" id="ext-card" style="display:%EXT_ENABLED%">
     <div class="card-label" id="ext-label">%EXT_LABEL%</div>
-    <div class="card-value" id="ext-temp">%EXT_TEMP%<span class="unit">°C</span></div>
-    <div class="card-sub">External probe</div>
+    <div class="card-inner">
+      <div class="card-text">
+        <div class="card-value" id="ext-temp">%EXT_TEMP%<span class="unit">°C</span></div>
+        <div class="card-sub">External probe</div>
+      </div>
+      <div class="spark-wrap" style="display:none"><div id="spark-ext" style="width:80px;height:28px"></div></div>
+    </div>
   </div>
- 
-  <!-- Humidity -->
+
   <div class="card">
-    <div class="card-label">Relative Humidity</div>
-    <div class="card-value" id="humidity">%HUMIDITY%<span class="unit">%</span></div>
+  <div class="card-label">Light</div>
+  <div class="card-inner">
+    <div class="card-text">
+      <div class="card-value" id="light">%LIGHT%<span class="unit">lux</span></div>
+    </div>
+    <div class="spark-wrap" style="display:none"><div id="spark-lux" style="width:80px;height:28px"></div></div>
   </div>
- 
-  <!-- Pressure -->
-  <div class="card">
-    <div class="card-label">Pressure</div>
-    <div class="card-value" id="pressure">%PRESSURE%<span class="unit">hPa</span></div>
-  </div>
- 
+</div>
 
   <!-- Relay zones — dynamically built server-side -->
   <div class="card card-relay">
@@ -193,6 +229,7 @@ function refreshData() {
     setVal('pressure',  d.pressure);
     setVal('ext-temp',  d.ext_temp);
     setVal('soil',      d.soil);
+    setVal('light', d.light);
     document.getElementById('uptime').textContent = d.uptime;
  
     // Update relay states (d.relay is an array)
@@ -216,8 +253,50 @@ function refreshData() {
       const b = document.querySelectorAll('#rssi-bars b');
       b.forEach((el, i) => el.className = (i < bars) ? 'lit' : '');
     }
+    // Sparkline gate
+    if (d.spark_en) {
+      document.querySelectorAll('.spark-wrap').forEach(el => el.style.display = 'block');
+      if (!window._sparkLoaded) { fetchSparklines(); window._sparkLoaded = true; }
+    } else {
+      document.querySelectorAll('.spark-wrap').forEach(el => el.style.display = 'none');
+      window._sparkLoaded = false;
+    }
     document.getElementById('last-updated').textContent =
       '— updated ' + new Date().toLocaleTimeString();
+  }).catch(() => {});
+}
+
+function drawSparkline(canvasId, values, color='#4ade80') {
+  const el = document.getElementById(canvasId);
+  if (!el || !values.length) return;
+  const w = 80, h = 28;
+  const valid = values.filter(v => v !== null);
+  if (!valid.length) return;
+  const min = Math.min(...valid), max = Math.max(...valid);
+  const range = max - min || 1;
+  const pts = values.map((v, i) => {
+    const x = (i / (values.length - 1)) * w;
+    const y = v === null ? null : h - ((v - min) / range) * (h - 4) - 2;
+    return y === null ? null : `${x},${y}`;
+  }).filter(Boolean).join(' ');
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
+    <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5"
+              stroke-linejoin="round" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function fetchSparklines() {
+  fetch('/spark').then(r => r.json()).then(d => {
+    drawSparkline('spark-temp', d.temp,           '#2a864c');
+    drawSparkline('spark-hum',  d.hum,            '#2a864c');
+    drawSparkline('spark-ext',  d.ext,            '#2a864c');
+    drawSparkline('spark-lux',  d.lux,            '#2a864c');
+    drawSparkline('spark-pressure', d.pressure,   '#2a864c');
+    if (d.soil) {
+      Object.keys(d.soil).forEach(zi => {
+        drawSparkline('spark-soil-' + zi, d.soil[zi], '#a78bfa');
+      });
+    }
   }).catch(() => {});
 }
  
