@@ -5,6 +5,7 @@
 #include "health/greenhouseHealth.h"
 #include "output/relay.h"
 #include "service/web/sparkline.h"
+#include "service/dailyStats.h"
 #include <Arduino.h>
 #include <WiFi.h>
 
@@ -137,7 +138,22 @@ static void handleDataJson(AsyncWebServerRequest* req) {
     json += "],";
     int rssiNow = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
     int barsNow = (WiFi.status() != WL_CONNECTED) ? 0 : (rssiNow >= -60 ? 3 : rssiNow >= -75 ? 2 : 1);
-    json += "\"rssi_bars\":" + String(barsNow);
+    json += "\"rssi_bars\":" + String(barsNow) + ",";
+    
+    struct tm ti;
+    if (getLocalTime(&ti)) {
+        char timeBuf[20];
+        strftime(timeBuf, sizeof(timeBuf), "%H:%M:%S", &ti);
+        json += "\"time\":\"" + String(timeBuf) + "\",";
+
+        char dateBuf[14];
+        strftime(dateBuf, sizeof(dateBuf), "%d %b %Y", &ti);
+        json += "\"date\":\"" + String(dateBuf) + "\"";
+    } else {
+        json += "\"time\":\"--:--:--\",";
+        json += "\"date\":\"No NTP\"";
+    }
+
     json += "}";
 
     req->send(200, "application/json", json);
@@ -180,9 +196,17 @@ static void handleSparkJson(AsyncWebServerRequest* req) {
     req->send(r);
 }
 
+static void handleDailyStats(AsyncWebServerRequest* req) {
+    AsyncWebServerResponse* r = req->beginResponse(
+        200, "application/json", dailyStatsJson());
+    r->addHeader("Cache-Control", "no-cache");
+    req->send(r);
+}
+
 void setupWebHandlers(AsyncWebServer& server) {
     server.on("/",      HTTP_GET,  handleDashboard);
     server.on("/relay", HTTP_POST, handleRelayPost);
     server.on("/spark", HTTP_GET, handleSparkJson);
     server.on("/data",  HTTP_GET,  handleDataJson);
+    server.on("/stats", HTTP_GET,  handleDailyStats);
 }

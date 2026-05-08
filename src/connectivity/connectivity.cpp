@@ -2,6 +2,7 @@
 #include <WebSerial.h>
 #include <ESPAsyncWebServer.h>
 #include <PubSubClient.h>
+#include <time.h>
 
 #include "connectivity/connectivity.h"
 #include "config/appConfig.h"
@@ -25,6 +26,18 @@ void checkConnectivity() {
     // ── WiFi ──────────────────────────────────────────────────
     if (WiFi.status() == WL_CONNECTED) {
         lastGoodWiFi = now;
+
+        // ── Time ──────────────────────────────────────────────────
+
+        static bool s_timeSynced = false;
+        if (!s_timeSynced)
+        {
+        configTime(0, 0, "pool.ntp.org");    
+        setenv("TZ", "GMT0BST,M3.5.0/1,M10.5.0", 1);
+        tzset();
+        s_timeSynced = true;
+        }        
+        
     } else {
         if (now - lastWiFiAttempt >= WIFI_RECONNECT_INTERVAL_MS) {
             lastWiFiAttempt = now;
@@ -68,4 +81,11 @@ void checkConnectivity() {
             Serial.printf("failed rc=%d\n", mqttClient.state());
         }
     }
+}
+
+// ── Time ─────────────────────────────────────────
+void setupTime() {
+    setenv("TZ", "GMT0BST,M3.5.0/1,M10.5.0", 1);
+    tzset();
+    Serial.println("[Time] TZ configured");
 }

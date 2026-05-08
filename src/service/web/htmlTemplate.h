@@ -95,7 +95,7 @@ static const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
   .rssi b:nth-child(2){height:8px;}
   .rssi b:nth-child(3){height:13px;}
  
-  footer{max-width:900px;margin:1.5rem auto 0;padding:0 1.5rem;
+  footer{display:flex; justify-content:center;align-items:center; max-width:900px;margin:1.5rem auto 0;padding:0 1.5rem;
          font-size:.68rem;font-family:var(--mono);color:var(--text-dim);display:flex;gap:2rem;}
   #last-updated{margin-left:auto;}
 </style>
@@ -205,7 +205,7 @@ static const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
  
 <footer>
   <span>%FIRM%</span>
-  <span id="last-updated">— loaded</span>
+  <span id="footer-datetime">—</span>
 </footer>
  
 <script>
@@ -231,6 +231,10 @@ function refreshData() {
     setVal('soil',      d.soil);
     setVal('light', d.lux);
     document.getElementById('uptime').textContent = d.uptime;
+
+    if (d.time && d.date) {
+    document.getElementById('footer-datetime').textContent = d.date + '  ' + d.time;
+}
  
     // Update relay states (d.relay is an array)
     if (Array.isArray(d.relay)) {
@@ -261,8 +265,6 @@ function refreshData() {
       document.querySelectorAll('.spark-wrap').forEach(el => el.style.display = 'none');
       window._sparkLoaded = false;
     }
-    document.getElementById('last-updated').textContent =
-      '— updated ' + new Date().toLocaleTimeString();
   }).catch(() => {});
 }
 

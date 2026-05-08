@@ -3,3 +3,4 @@
 
 void initWiFi(); 
 void checkConnectivity();
+void setupTime();

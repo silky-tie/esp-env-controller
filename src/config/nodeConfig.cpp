@@ -20,6 +20,7 @@
 #include "health/healthMonitor.h"
 #include "health/greenhouseHealth.h"
 #include "service/web/sparkline.h"
+#include "service/dailyStats.h"
 
 #if ENABLE_BME280
   #include "sensors/sensor_BME280.h"
@@ -273,6 +274,8 @@ void setupNode() {
     initWiFi();
     setupWebHandlers(server);
     setupSettingsHandler(server);
+    setupTime();
+    dailyStatsInit();
 }
 
 static GreenhouseHealth prevHealth = GH_OK;
@@ -298,6 +301,14 @@ void loopNode() {
 
     mqttPublishTelemetry();
 
+    dailyStatsUpdate(
+        t_airTemp,
+        t_humidity,
+        t_lux
+    );
+
     rebootLoopCheck();
+
+    midnightReset();
 
 }
