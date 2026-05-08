@@ -104,7 +104,7 @@ void midnightReset() {
             dailyStatsReset();
             //flowResetDaily();
             String statsJson = dailyStatsJson();
-            mqttClient.publish("botanic/daily", statsJson.c_str(), true);
+            mqttPublishState(TOPIC_DAILY, statsJson.c_str());
             s_midnightDone = true;
         }
     if (!isMidnight) s_midnightDone = false;
