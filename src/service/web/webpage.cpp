@@ -198,7 +198,7 @@ static void handleSparkJson(AsyncWebServerRequest* req) {
 
 static void handleDailyStats(AsyncWebServerRequest* req) {
     AsyncWebServerResponse* r = req->beginResponse(
-        200, "application/json", dailyStatsJson());
+        200, "application/json", dailyStatsLiveJson());  // ← live, not finalised
     r->addHeader("Cache-Control", "no-cache");
     req->send(r);
 }
@@ -210,3 +210,4 @@ void setupWebHandlers(AsyncWebServer& server) {
     server.on("/data",  HTTP_GET,  handleDataJson);
     server.on("/stats", HTTP_GET,  handleDailyStats);
 }
+

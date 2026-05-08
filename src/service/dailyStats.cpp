@@ -93,6 +93,31 @@ String dailyStatsJson() {
     return j;
 }
 
+// Add to dailyStats.cpp:
+String dailyStatsLiveJson() {
+    auto f = [](float v, int dp=1) -> String {
+        return isnan(v) ? "null" : String(v, dp);
+    };
+
+    // Compute live averages from accumulators without touching s_stats
+    float liveAvgDay  = s_dayTempCount  > 0 ? s_dayTempSum  / s_dayTempCount  : NAN;
+    float liveAvgNight= s_nightTempCount> 0 ? s_nightTempSum/ s_nightTempCount : NAN;
+    float liveAvgHum  = s_humCount      > 0 ? s_humSum      / s_humCount       : NAN;
+
+    String j = "{";
+    j += "\"avg_day_temp\":"   + f(liveAvgDay)              + ",";
+    j += "\"avg_night_temp\":" + f(liveAvgNight)            + ",";
+    j += "\"max_temp\":"       + f(s_stats.maxTempC)        + ",";
+    j += "\"min_temp\":"       + f(s_stats.minTempC)        + ",";
+    j += "\"avg_humidity\":"   + f(liveAvgHum, 0)           + ",";
+    j += "\"daylight_hrs\":"   + f(s_daylightMins / 60.0f)  + ",";
+    j += "\"sunlight_hrs\":"   + f(s_sunlightMins / 60.0f)  + ",";
+    j += "\"samples\":"        + String(s_totalSamples)      + ",";
+    j += "\"valid\":"          + String(s_totalSamples >= (EXPECTED_SAMPLES * 0.8f) ? "true" : "false");
+    j += "}";
+    return j;
+}
+
 void midnightReset() {
     static bool s_midnightDone = false;
     struct tm ti;

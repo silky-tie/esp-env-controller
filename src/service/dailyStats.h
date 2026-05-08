@@ -31,3 +31,4 @@ void dailyStatsReset();
 void midnightReset();
 DailyStats dailyStatsGet();
 String dailyStatsJson();
+String dailyStatsLiveJson();
