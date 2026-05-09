@@ -7,23 +7,44 @@
 #define EXPECTED_SAMPLES 1440
 
 static DailyStats s_stats;
-static uint32_t s_lastSampleMS = 0;
 
 //accumulators
-static float s_dayTempSum = 0, s_dayTempCount = 0;
-static float s_nightTempSum = 0, s_nightTempCount = 0;
-static float s_humSum = 0, s_humCount = 0;
-static float s_daylightMins = 0;
-static float s_sunlightMins = 0;
-static uint32_t s_totalSamples = 0;
+//accumulators to RTC memory:
+RTC_DATA_ATTR static float    s_dayTempSum    = 0;
+RTC_DATA_ATTR static float    s_dayTempCount  = 0;
+RTC_DATA_ATTR static float    s_nightTempSum  = 0;
+RTC_DATA_ATTR static float    s_nightTempCount= 0;
+RTC_DATA_ATTR static float    s_humSum        = 0;
+RTC_DATA_ATTR static float    s_humCount      = 0;
+RTC_DATA_ATTR static float    s_daylightMins  = 0;
+RTC_DATA_ATTR static float    s_sunlightMins  = 0;
+RTC_DATA_ATTR static uint32_t s_totalSamples  = 0;
+RTC_DATA_ATTR static float    s_maxTempC      = -999.0f;
+RTC_DATA_ATTR static float    s_minTempC      =  999.0f;
+RTC_DATA_ATTR static uint32_t s_lastSampleMS  = 0;
+RTC_DATA_ATTR static uint8_t s_accumDay = 255; 
 
 void dailyStatsInit() {
-    s_stats.maxTempC = -999.0f;
-    s_stats.minTempC = 999.0f;
+    struct tm ti;
+    if (getLocalTime(&ti) && s_accumDay != 255 && ti.tm_mday != s_accumDay) {
+        Serial.println("[Daily] Day changed across reboot — resetting");
+        dailyStatsReset();
+        s_accumDay = ti.tm_mday;
+    }
 }
 
 void dailyStatsUpdate(float tempC, float humidity, float lux) {
     if (millis() - s_lastSampleMS < SAMPLE_INTERVAL_MS) return;
+    struct tm ti;
+    if (getLocalTime(&ti)) {
+        if (s_accumDay == 255) s_accumDay = ti.tm_mday;
+        if (ti.tm_mday != s_accumDay) {
+            // Day has changed since last sample, so reset stats for new day
+            dailyStatsReset();
+            s_accumDay = ti.tm_mday;
+        }
+    }
+
     s_lastSampleMS = millis();
     s_totalSamples++;
 
@@ -32,8 +53,8 @@ void dailyStatsUpdate(float tempC, float humidity, float lux) {
         bool isDay = (!isnan(lux) && lux > 10.0f);
         if (isDay) { s_dayTempSum += tempC; s_dayTempCount++; }
         else { s_nightTempSum += tempC; s_nightTempCount++; }
-        if (tempC > s_stats.maxTempC) s_stats.maxTempC = tempC;
-        if (tempC < s_stats.minTempC) s_stats.minTempC = tempC;
+        if (tempC > s_maxTempC) s_maxTempC = tempC;
+        if (tempC < s_minTempC) s_minTempC = tempC;
     }
 
     // humidity
@@ -62,10 +83,11 @@ void dailyStatsReset() {
     s_humSum = s_humCount = 0;
     s_daylightMins = s_sunlightMins = 0;
     s_totalSamples = 0;
-    s_stats.maxTempC = -999;
-    s_stats.minTempC = 999;
-    s_totalSamples = 0;
-
+    s_stats.maxTempC = s_maxTempC;
+    s_stats.minTempC = s_minTempC;
+    s_maxTempC = -999.0f;
+    s_minTempC =  999.0f;
+    
     // flow
     //flowResetDaily();
 }
@@ -79,8 +101,8 @@ String dailyStatsJson() {
     String j = "{";
     j += "\"avg_day_temp\":"   + f(s_stats.avgDayTempC)   + ",";
     j += "\"avg_night_temp\":" + f(s_stats.avgNightTempC)  + ",";
-    j += "\"max_temp\":"       + f(s_stats.maxTempC)       + ",";
-    j += "\"min_temp\":"       + f(s_stats.minTempC)       + ",";
+    j += "\"max_temp\":"       + (s_maxTempC <= -990.0f ? String("null") : f(s_maxTempC)) + ",";
+    j += "\"min_temp\":"       + (s_minTempC >= 990.0f  ? String("null") : f(s_minTempC)) + ",";
     j += "\"avg_humidity\":"   + f(s_stats.avgHumidityPct,0) + ",";
     j += "\"daylight_hrs\":"   + f(s_stats.daylightHours)  + ",";
     j += "\"sunlight_hrs\":"   + f(s_stats.sunlightHours)  + ",";
@@ -107,8 +129,9 @@ String dailyStatsLiveJson() {
     String j = "{";
     j += "\"avg_day_temp\":"   + f(liveAvgDay)              + ",";
     j += "\"avg_night_temp\":" + f(liveAvgNight)            + ",";
-    j += "\"max_temp\":"       + f(s_stats.maxTempC)        + ",";
-    j += "\"min_temp\":"       + f(s_stats.minTempC)        + ",";
+    j += "\"max_temp\":" + (s_maxTempC <= -990.0f ? String("null") : f(s_maxTempC)) + ",";
+    j += "\"min_temp\":" + (s_minTempC >= 990.0f  ? String("null") : f(s_minTempC)) + ",";
+    
     j += "\"avg_humidity\":"   + f(liveAvgHum, 0)           + ",";
     j += "\"daylight_hrs\":"   + f(s_daylightMins / 60.0f)  + ",";
     j += "\"sunlight_hrs\":"   + f(s_sunlightMins / 60.0f)  + ",";
@@ -123,13 +146,16 @@ void midnightReset() {
     struct tm ti;
     if (getLocalTime(&ti)) {
         bool isMidnight = (ti.tm_hour == 23 && ti.tm_min == 59);
+
         if (isMidnight && !s_midnightDone) {
-            //s_stats.waterLitres = flowGetDailyLitres();
-            
+            //s_stats.waterLitres = flowGetDailyLitres(); 
             dailyStatsReset();
             //flowResetDaily();
+            
+            if (s_stats.sampleCount > 10) {
             String statsJson = dailyStatsJson();
             mqttPublishState(TOPIC_DAILY, statsJson.c_str());
+            }
             s_midnightDone = true;
         }
     if (!isMidnight) s_midnightDone = false;
