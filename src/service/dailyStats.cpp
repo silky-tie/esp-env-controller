@@ -7,6 +7,7 @@
 #define SAMPLE_INTERVAL_MS 60000UL
 #define EXPECTED_SAMPLES 1440
 #define luxDayThreshold 10.0f
+static bool s_midnightDone = false;
 
 static DailyStats s_stats;
 static Preferences s_prefs;
@@ -202,7 +203,6 @@ String dailyStatsLiveJson() {
 }
 
 void midnightReset() {
-    static bool s_midnightDone = false;
     struct tm ti;
     if (getLocalTime(&ti) && ti.tm_year > 120) {
         bool isMidnight = (ti.tm_hour == 23 && ti.tm_min == 59);
@@ -243,6 +243,8 @@ void dailyStatsSave() {
     s_prefs.putFloat("ext_min",  s_ext_minTempC);
 
     s_prefs.putUChar("day",  s_accumDay);
+    s_prefs.putUChar("mdn_done", s_midnightDone ? 1 : 0);
+    s_prefs.putUChar("mdn_day",  s_accumDay);
     s_prefs.putUInt("lsms",  (uint32_t)(millis() / 1000)); // save uptime-seconds not ms
     s_prefs.end();
 }
@@ -287,6 +289,9 @@ void dailyStatsLoad() {
     s_ext_maxTempC      = s_prefs.getFloat("ext_max",  -999.0f);
     s_ext_minTempC      = s_prefs.getFloat("ext_min",   999.0f);
     s_accumDay      = savedDay;
+    uint8_t mdnDay  = s_prefs.getUChar("mdn_day",  255);
+    uint8_t mdnDone = s_prefs.getUChar("mdn_done", 0);
+    s_midnightDone  = (mdnDone == 1 && mdnDay == savedDay);
     s_prefs.end();
 
     Serial.printf("[Daily] NVS: loaded %d samples for day %d\n",
