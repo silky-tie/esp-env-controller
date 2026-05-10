@@ -4,6 +4,7 @@
 #include "config/appConfig.h"
 #include "config/nodeConfig.h"
 #include "health/greenhouseHealth.h"
+#include "sensors/sensor_BH1750.h"
 #include "output/relay.h"
 #include "service/web/sparkline.h"
 #include "service/dailyStats.h"
@@ -73,6 +74,7 @@ static void handleDashboard(AsyncWebServerRequest* req) {
     html.replace("%EXT_LABEL%", String(appCfg.extTempLabel));
     html.replace("%EXT_ENABLED%", appCfg.extTempEnabled ? "block" : "none");
     html.replace("%LIGHT%", fmtFloat(t_lux, 0));
+    html.replace("%LUX_LEVEL%", luxLevelStr((LuxLevel)t_luxLevel));
     html.replace("%TEMP_MIN%",  String(appCfg.minTempC, 1));
     html.replace("%TEMP_MAX%",  String(appCfg.maxTempC, 1));
     html.replace("%RELAY_ZONES%", buildRelayZones());
@@ -120,6 +122,8 @@ static void handleDataJson(AsyncWebServerRequest* req) {
     json += "\"pressure\":"  + (isnan(t_pressure)     ? String("null") : String(t_pressure, 1)) + ",";
     json += "\"ext_temp\":"  + (isnan(t_extTemp)      ? String("null") : String(t_extTemp, 1))  + ",";
     json += "\"lux\":"       + (isnan(t_lux)          ? String("null") : String(t_lux, 0))       + ",";
+    json += "\"lux_level\":\"" + String(luxLevelStr((LuxLevel)t_luxLevel)) + "\",";
+    json += "\"lux\":"         + (isnan(t_lux) ? String("null") : String(t_lux, 0)) + ",";
     json += "\"soil\":"      + (isnan(t_soilMoisture[0]) ? String("null") : String(t_soilMoisture[0], 0)) + ",";
     json += "\"relay\":"     + relays + ",";
     json += "\"health\":\""  + String(ghHealthStr(greenhouseHealth)) + "\",";

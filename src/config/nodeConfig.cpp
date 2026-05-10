@@ -17,6 +17,7 @@
 #include "service/web/setupPortal.h"
 #include "service/reboot.h"
 #include "sensors/SensorRegistry.h"
+#include "sensors/sensor_BH1750.h"
 #include "health/healthMonitor.h"
 #include "health/greenhouseHealth.h"
 #include "service/web/sparkline.h"
@@ -68,6 +69,7 @@ static bool readExtTemp(SensorSlot& slot) {
 
 #if ENABLE_BH1750
 static SensorSlot slotLight = { "bh1750_lux", NAN, false, 0, SENSOR_POLL_INTERVAL_MS, readBH1750 };
+uint8_t t_luxLevel = 0;
 #endif
 
 #if ENABLE_SOIL
@@ -150,6 +152,7 @@ static void syncTelemetry() {
 #endif
 #if ENABLE_BH1750
     t_lux = slotLight.ok ? slotLight.value : NAN;
+    t_luxLevel = (uint8_t)classifyLux(t_lux);
 #endif
 #if ENABLE_SOIL
     for (uint8_t i = 0; i < appCfg.zoneCount && i < CFG_MAX_ZONES; i++) {

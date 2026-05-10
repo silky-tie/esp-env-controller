@@ -208,12 +208,18 @@ const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
   </div>
 
   <div class="card">
-  <div class="card-label">Light</div>
+  <div class="card-label" style="display:flex;align-items:center;gap:.4rem">
+    <span id="lux-icon" style="color:var(--text-dim);line-height:0"></span>
+    Light
+  </div>
   <div class="card-inner">
     <div class="card-text">
       <div class="card-value" id="light">%LIGHT%<span class="unit">lux</span></div>
+      <div id="lux-label" style="font-family:var(--mono);font-size:.7rem;
+           color:var(--text-dim);letter-spacing:.08em;margin-top:.3rem">%LUX_LEVEL%</div>
     </div>
-    <div class="spark-wrap" style="display:none"><div id="spark-lux" style="width:80px;height:28px"></div></div>
+    <div class="spark-wrap" style="display:none">
+    <div id="spark-lux" style="width:80px;height:28px"></div></div>
   </div>
 </div>
 
@@ -278,6 +284,25 @@ function refreshData() {
     setVal('ext-temp',  d.ext_temp);
     setVal('soil',      d.soil);
     setVal('light', d.lux);
+    if (d.lux_level) {
+      const icon = document.getElementById('lux-icon');
+      const lbl  = document.getElementById('lux-label');
+
+      const colours = {
+        Sunny:    'var(--amber)',
+        Overcast: 'var(--text-dim)',
+        Night:    '#7b93c4',
+        Unknown:  'var(--text-dim)'
+      };
+
+      if (icon) {
+        icon.innerHTML = LUX_ICONS[d.lux_level] || LUX_ICONS.Unknown;
+        icon.style.color = colours[d.lux_level] || 'var(--text-dim)';
+      } 
+      if (lbl)  lbl.textContent = d.lux_level;
+    }
+
+
     document.getElementById('uptime').textContent = d.uptime;
 
     if (d.time && d.date) {
@@ -390,6 +415,13 @@ function setVal(id, val) {
   el.childNodes[0].textContent = (val === null || val === undefined) ? '—' : val;
   if (unit && !el.contains(unit)) el.appendChild(unit);
 }
+
+const LUX_ICONS = {
+  Sunny:    `<svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="14" cy="14" r="5"/><line x1="14" y1="2" x2="14" y2="5.5"/><line x1="14" y1="22.5" x2="14" y2="26"/><line x1="2" y1="14" x2="5.5" y2="14"/><line x1="22.5" y1="14" x2="26" y2="14"/><line x1="5.6" y1="5.6" x2="8.1" y2="8.1"/><line x1="19.9" y1="19.9" x2="22.4" y2="22.4"/><line x1="22.4" y1="5.6" x2="19.9" y2="8.1"/><line x1="8.1" y1="19.9" x2="5.6" y2="22.4"/></svg>`,
+  Overcast: `<svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 1 1 4.1-7.8A4 4 0 1 1 20 14H7z"/></svg>`,
+  Night:    `<svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M21 16.5A9 9 0 1 1 11.5 7a7 7 0 0 0 9.5 9.5z"/></svg>`,
+  Unknown:  `<svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="14" cy="14" r="11" stroke-dasharray="3 3"/><text x="14" y="19" text-anchor="middle" font-size="12" stroke="none" fill="currentColor">?</text></svg>`
+};
  
 refreshData();
 setInterval(refreshData, 5000);
