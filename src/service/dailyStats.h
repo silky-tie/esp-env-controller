@@ -25,10 +25,17 @@ struct DailyStats {
     bool valid;
 };
 
+bool dailyStatsRtcValid();  // returns true if RTC data survived
+
 void dailyStatsInit();
 void dailyStatsUpdate(float tempC, float humidity, float lux);
 void dailyStatsReset();
 void midnightReset();
+
+void dailyStatsSave();
+void dailyStatsLoad();
+void dailyStatsLoop();
+
 DailyStats dailyStatsGet();
 String dailyStatsJson();
 String dailyStatsLiveJson();

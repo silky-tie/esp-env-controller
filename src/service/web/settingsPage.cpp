@@ -3,6 +3,7 @@
 #include "sensors/sensor_DS18B20.h"
 #include "sensors/sensor_soil.h"
 #include "service/reboot.h"
+#include "service/dailyStats.h"
 #include <Arduino.h>
 #include <Wire.h>
 
@@ -150,6 +151,21 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
       </p>
     </div>
 
+    <h3>Daily Stats</h3>
+    <div class="subsection">
+      <div class="subhead">
+        <span class="sublabel">&#128190; NVS Snapshot</span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="saveStats()">
+          Save Now
+        </button>
+        <span id="stats-save-msg" style="font-family:var(--mono);font-size:.75rem;
+              color:var(--green);display:none">&#10003; Saved</span>
+      </div>
+      <p style="font-size:.72rem;color:var(--text-dim);margin-top:.4rem;line-height:1.4">
+        Saves daily accumulators to NVS immediately. Use before flashing to preserve today's data.
+      </p>
+    </div>
+
     <!-- ── External DS18B20 ── -->
     <h3>External Temperature Sensor</h3>
     <div class="subsection">
@@ -269,6 +285,19 @@ function calSoil(zone, point) {
     })
     .catch(() => { btn.textContent = 'Error'; btn.disabled = false; });
 }
+
+// ── Save daily stats snapshot ─────────────────────────────────
+function saveStats() {
+  fetch('/settings/save-stats', {method:'POST'})
+    .then(r => r.text())
+    .then(() => {
+      const el = document.getElementById('stats-save-msg');
+      el.style.display = 'inline';
+      setTimeout(() => el.style.display = 'none', 3000);
+    })
+    .catch(() => alert('Save failed'));
+}
+
 </script>
 </body>
 </html>
@@ -483,6 +512,12 @@ static void handleI2CScan(AsyncWebServerRequest* req) {
     req->send(200, "text/plain", result);
 }
 
+static void handleSaveStats(AsyncWebServerRequest* req) {
+    dailyStatsSave();
+    req->send(200, "text/plain", "saved");
+}
+
+
 // ── Factory reset ─────────────────────────────────────────────
 static void handleFactoryReset(AsyncWebServerRequest* req) {
     req->send(200, "text/html",
@@ -505,6 +540,7 @@ void setupSettingsHandler(AsyncWebServer& server) {
     server.on("/settings/soil-cal-wet",HTTP_POST, handleSoilCalWet);
     server.on("/settings/ds18-scan",   HTTP_GET,  handleDS18Scan);
     server.on("/settings/i2c-scan", HTTP_GET, handleI2CScan);
+    server.on("/settings/save-stats", HTTP_POST, handleSaveStats);
 
     server.on("/settings",             HTTP_GET,  handleSettingsGet);
 }

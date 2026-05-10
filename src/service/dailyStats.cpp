@@ -1,42 +1,49 @@
 #include "dailyStats.h"
-#include <math.h>
 #include "mqtt.h"
+#include <math.h>
+#include <Preferences.h>
 
 //sample every 60s = 1440 samples/day
 #define SAMPLE_INTERVAL_MS 60000UL
 #define EXPECTED_SAMPLES 1440
 
 static DailyStats s_stats;
+static Preferences s_prefs;
 
 //accumulators
-//accumulators to RTC memory:
-RTC_DATA_ATTR static float    s_dayTempSum    = 0;
-RTC_DATA_ATTR static float    s_dayTempCount  = 0;
-RTC_DATA_ATTR static float    s_nightTempSum  = 0;
-RTC_DATA_ATTR static float    s_nightTempCount= 0;
-RTC_DATA_ATTR static float    s_humSum        = 0;
-RTC_DATA_ATTR static float    s_humCount      = 0;
-RTC_DATA_ATTR static float    s_daylightMins  = 0;
-RTC_DATA_ATTR static float    s_sunlightMins  = 0;
-RTC_DATA_ATTR static uint32_t s_totalSamples  = 0;
-RTC_DATA_ATTR static float    s_maxTempC      = -999.0f;
-RTC_DATA_ATTR static float    s_minTempC      =  999.0f;
-RTC_DATA_ATTR static uint32_t s_lastSampleMS  = 0;
-RTC_DATA_ATTR static uint8_t s_accumDay = 255; 
+static float    s_dayTempSum     = 0;
+static float    s_dayTempCount   = 0;
+static float    s_nightTempSum   = 0;
+static float    s_nightTempCount = 0;
+static float    s_humSum         = 0;
+static float    s_humCount       = 0;
+static float    s_daylightMins   = 0;
+static float    s_sunlightMins   = 0;
+static uint32_t s_totalSamples   = 0;
+static float    s_maxTempC       = -999.0f;
+static float    s_minTempC       =  999.0f;
+static uint32_t s_lastSampleMS   = 0;
+static uint8_t  s_accumDay       = 255;
 
 void dailyStatsInit() {
-    struct tm ti;
-    if (getLocalTime(&ti) && s_accumDay != 255 && ti.tm_mday != s_accumDay) {
-        Serial.println("[Daily] Day changed across reboot — resetting");
-        dailyStatsReset();
-        s_accumDay = ti.tm_mday;
-    }
+    // Initialise to safe defaults first
+    s_dayTempSum = s_dayTempCount = 0;
+    s_nightTempSum = s_nightTempCount = 0;
+    s_humSum = s_humCount = 0;
+    s_daylightMins = s_sunlightMins = 0;
+    s_totalSamples = 0;
+    s_maxTempC = -999.0f;
+    s_minTempC =  999.0f;
+    s_accumDay = 255;
+    s_lastSampleMS = 0;
+
+    dailyStatsLoad();  // overwrite with saved values if valid
 }
 
 void dailyStatsUpdate(float tempC, float humidity, float lux) {
     if (millis() - s_lastSampleMS < SAMPLE_INTERVAL_MS) return;
     struct tm ti;
-    if (getLocalTime(&ti)) {
+    if (getLocalTime(&ti) && ti.tm_year > 120) {
         if (s_accumDay == 255) s_accumDay = ti.tm_mday;
         if (ti.tm_mday != s_accumDay) {
             // Day has changed since last sample, so reset stats for new day
@@ -47,6 +54,13 @@ void dailyStatsUpdate(float tempC, float humidity, float lux) {
 
     s_lastSampleMS = millis();
     s_totalSamples++;
+
+    //periodic save
+    static uint32_t s_lastSaveMS = 0;
+    if (millis() - s_lastSaveMS >= 1800000UL) {  // 30 minutes
+        dailyStatsSave();
+        s_lastSaveMS = millis();
+    }
 
     //temperature
     if (!isnan(tempC)) {
@@ -65,10 +79,12 @@ void dailyStatsUpdate(float tempC, float humidity, float lux) {
         if (lux > 10.0f) s_daylightMins++;
         if (lux > 10000.0f) s_sunlightMins++;
     }
+
+
 }
 
 void dailyStatsReset() {
-    // finalise before reset
+    
     s_stats.avgDayTempC = s_dayTempCount > 0 ? s_dayTempSum / s_dayTempCount : NAN;
     s_stats.avgNightTempC = s_nightTempCount > 0 ? s_nightTempSum / s_nightTempCount : NAN;
     s_stats.avgHumidityPct = s_humCount > 0 ? s_humSum / s_humCount : NAN;
@@ -90,6 +106,10 @@ void dailyStatsReset() {
     
     // flow
     //flowResetDaily();
+
+    s_prefs.begin("dailystats", false);
+    s_prefs.clear();
+    s_prefs.end();
 }
 
 DailyStats dailyStatsGet() { return s_stats; }
@@ -101,8 +121,8 @@ String dailyStatsJson() {
     String j = "{";
     j += "\"avg_day_temp\":"   + f(s_stats.avgDayTempC)   + ",";
     j += "\"avg_night_temp\":" + f(s_stats.avgNightTempC)  + ",";
-    j += "\"max_temp\":"       + (s_maxTempC <= -990.0f ? String("null") : f(s_maxTempC)) + ",";
-    j += "\"min_temp\":"       + (s_minTempC >= 990.0f  ? String("null") : f(s_minTempC)) + ",";
+    j += "\"max_temp\":" + (s_stats.maxTempC <= -990.0f ? String("null") : f(s_stats.maxTempC)) + ",";
+    j += "\"min_temp\":" + (s_stats.minTempC >= 990.0f  ? String("null") : f(s_stats.minTempC)) + ",";
     j += "\"avg_humidity\":"   + f(s_stats.avgHumidityPct,0) + ",";
     j += "\"daylight_hrs\":"   + f(s_stats.daylightHours)  + ",";
     j += "\"sunlight_hrs\":"   + f(s_stats.sunlightHours)  + ",";
@@ -144,7 +164,7 @@ String dailyStatsLiveJson() {
 void midnightReset() {
     static bool s_midnightDone = false;
     struct tm ti;
-    if (getLocalTime(&ti)) {
+    if (getLocalTime(&ti) && ti.tm_year > 120) {
         bool isMidnight = (ti.tm_hour == 23 && ti.tm_min == 59);
 
         if (isMidnight && !s_midnightDone) {
@@ -160,4 +180,76 @@ void midnightReset() {
         }
     if (!isMidnight) s_midnightDone = false;
     }
+}
+
+bool dailyStatsRtcValid() {
+    return s_totalSamples > 0;  // if samples > 0, RTC survived the reboot
+}
+
+void dailyStatsSave() {
+    s_prefs.begin("dailystats", false);
+    s_prefs.putFloat("dts",  s_dayTempSum);
+    s_prefs.putFloat("dtc",  s_dayTempCount);
+    s_prefs.putFloat("nts",  s_nightTempSum);
+    s_prefs.putFloat("ntc",  s_nightTempCount);
+    s_prefs.putFloat("hs",   s_humSum);
+    s_prefs.putFloat("hc",   s_humCount);
+    s_prefs.putFloat("dlm",  s_daylightMins);
+    s_prefs.putFloat("slm",  s_sunlightMins);
+    s_prefs.putUInt("ts",    s_totalSamples);
+    s_prefs.putFloat("max",  s_maxTempC);
+    s_prefs.putFloat("min",  s_minTempC);
+    s_prefs.putUChar("day",  s_accumDay);
+    s_prefs.putUInt("lsms",  (uint32_t)(millis() / 1000)); // save uptime-seconds not ms
+    s_prefs.end();
+}
+
+void dailyStatsLoad() {
+     s_prefs.begin("dailystats", true);  // read-only
+
+    // Check if any data was ever saved
+    if (!s_prefs.isKey("ts")) {
+        s_prefs.end();
+        Serial.println("[Daily] NVS: no saved data");
+        return;
+    }
+
+    uint8_t savedDay = s_prefs.getUChar("day", 255);
+
+    // Check if day has changed since last save
+    struct tm ti;
+    if (getLocalTime(&ti) && ti.tm_year > 120) {
+        if (savedDay != 255 && ti.tm_mday != savedDay) {
+            s_prefs.end();
+            Serial.println("[Daily] NVS: day changed — starting fresh");
+            return;  // don't load stale data
+        }
+    }
+
+    s_dayTempSum    = s_prefs.getFloat("dts",  0);
+    s_dayTempCount  = s_prefs.getFloat("dtc",  0);
+    s_nightTempSum  = s_prefs.getFloat("nts",  0);
+    s_nightTempCount= s_prefs.getFloat("ntc",  0);
+    s_humSum        = s_prefs.getFloat("hs",   0);
+    s_humCount      = s_prefs.getFloat("hc",   0);
+    s_daylightMins  = s_prefs.getFloat("dlm",  0);
+    s_sunlightMins  = s_prefs.getFloat("slm",  0);
+    s_totalSamples  = s_prefs.getUInt("ts",    0);
+    s_maxTempC      = s_prefs.getFloat("max",  -999.0f);
+    s_minTempC      = s_prefs.getFloat("min",   999.0f);
+    s_accumDay      = savedDay;
+    s_prefs.end();
+
+    Serial.printf("[Daily] NVS: loaded %d samples for day %d\n",
+        s_totalSamples, s_accumDay);
+}
+
+void dailyStatsLoop()
+{
+    dailyStatsUpdate(
+        t_airTemp,
+        t_humidity,
+        t_lux);
+
+    midnightReset();
 }

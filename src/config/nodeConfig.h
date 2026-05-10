@@ -24,3 +24,5 @@
 // ── Node lifecycle ────────────────────────────────────────────
 void setupNode();   // called once from setup()
 void loopNode();    // called every loop()
+
+void dailyStatsLoop();
