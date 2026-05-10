@@ -2,6 +2,7 @@
 #include "htmlTemplate.h"
 #include "appGlobals.h"
 #include "config/appConfig.h"
+#include "config/nodeConfig.h"
 #include "health/greenhouseHealth.h"
 #include "output/relay.h"
 #include "service/web/sparkline.h"
@@ -122,6 +123,29 @@ static void handleDataJson(AsyncWebServerRequest* req) {
     json += "\"soil\":"      + (isnan(t_soilMoisture[0]) ? String("null") : String(t_soilMoisture[0], 0)) + ",";
     json += "\"relay\":"     + relays + ",";
     json += "\"health\":\""  + String(ghHealthStr(greenhouseHealth)) + "\",";
+
+
+    json += "\"faults\":{";
+    json += "\"temp\":{\"active\":" + String(faultAirTemp.active ? "true":"false");
+    if (faultAirTemp.active && faultAirTemp.detail)
+    json += ",\"detail\":\"" + String(faultAirTemp.detail) + "\"";
+    json += "},";
+    json += "\"humidity\":{\"active\":" + String(faultHumidity.active ? "true":"false");
+    if (faultHumidity.active && faultHumidity.detail)
+    json += ",\"detail\":\"" + String(faultHumidity.detail) + "\"";
+    json += "},";
+    json += "\"soil\":[";
+    for (uint8_t i = 0; i < appCfg.zoneCount && i < CFG_MAX_ZONES; i++) {
+        if (i) json += ",";
+        json += "{\"active\":" + String(soilFaults[i].active ? "true":"false");
+        if (soilFaults[i].active && soilFaults[i].detail)
+        json += ",\"detail\":\"" + String(soilFaults[i].detail) + "\"";
+        json += ",\"zone\":" + String(i) + "}";
+        }
+    json += "]},";
+
+
+
     json += "\"uptime\":\""  + uptimeStr() + "\"" + ",";
     // handleDataJson() in webpage.cpp — add one field:
     json += "\"spark_en\":" + String(appCfg.sparkEnabled ? "true" : "false") + ",";

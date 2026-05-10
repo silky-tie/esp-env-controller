@@ -45,6 +45,31 @@ static const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
                   text-decoration:none;margin-left:.75rem;padding:.25rem .75rem;
                   border:1px solid var(--border);border-radius:2px;}
   a.settings-link:hover{color:var(--green);border-color:var(--green-dim);}
+
+  /* ── Fault banner ── */
+  .fault-banner{
+    grid-column:1/-1;
+    display:none;
+    margin-bottom:.25rem;
+  } 
+  .fault-banner.has-faults{ display:block; }
+  .fault-list{
+    background:#1e0f0f;border:1px solid #5a1f1f;border-radius:var(--r);
+    padding:.75rem 1rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;
+  }
+  .fault-item{
+    font-family:var(--mono);font-size:.75rem;font-weight:600;
+    background:#3b0d0d;color:var(--red);border:1px solid #5a1f1f;
+    border-radius:var(--r);padding:.3rem .65rem;
+    display:flex;align-items:center;gap:.4rem;
+  }
+  .fault-item::before{ content:'⚠'; font-size:.8rem; }
+  .fault-item.fault-high{ color:#fb923c;background:#2d1500;border-color:#7c3500; }
+  .fault-item.fault-low { color:#818cf8;background:#0f1030;border-color:#2a2d6e; }
+  .fault-banner-label{
+    font-family:var(--mono);font-size:.68rem;color:var(--red);
+    text-transform:uppercase;letter-spacing:.1em;margin-right:.25rem;
+  }
  
   /* ── Grid ── */
   main{max-width:900px;margin:0 auto;padding:2rem 1.5rem 0;
@@ -109,9 +134,17 @@ static const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
   <a href="%GRAFANA_URL%" target="_blank" class="settings-link">Grafana &#8599;</a>
   <a href="/settings" class="settings-link">Settings</a>
 </header>
- 
+
 <main>
- 
+
+<!-- ── Active fault banner ── -->
+<div class="fault-banner" id="fault-banner">
+  <div class="fault-list">
+    <span class="fault-banner-label">&#9888; Active Alerts</span>
+    <span id="fault-items"></span>
+  </div>
+</div>
+
   <!-- Greenhouse air temp -->
   <div class="card">
     <div class="card-label">Air Temperature</div>
@@ -257,6 +290,39 @@ function refreshData() {
       const b = document.querySelectorAll('#rssi-bars b');
       b.forEach((el, i) => el.className = (i < bars) ? 'lit' : '');
     }
+
+    // ── Fault banner ─────────────────────────────────────────────
+    if (d.faults) {
+      const items = [];
+
+      if (d.faults.temp && d.faults.temp.active) {
+        const det = d.faults.temp.detail || '';
+        items.push(`<span class="fault-item fault-${det}">Temp ${det}</span>`);
+      }
+
+      if (d.faults.humidity && d.faults.humidity.active) {
+        const det = d.faults.humidity.detail || '';
+        items.push(`<span class="fault-item fault-${det}">Humidity ${det}</span>`);
+      }
+
+      if (Array.isArray(d.faults.soil)) {
+        d.faults.soil.forEach(s => {
+          if (s.active) {
+            const name = d.relay && d.relay[s.zone] !== undefined
+              ? 'Zone ' + (s.zone + 1)
+              : 'Soil ' + s.zone;
+            const det = s.detail || '';
+            items.push(`<span class="fault-item fault-${det}">${name} ${det}</span>`);
+          }
+        });
+      }
+
+  const banner = document.getElementById('fault-banner');
+  const faultEl = document.getElementById('fault-items');
+  faultEl.innerHTML = items.join('');
+  banner.className = items.length > 0 ? 'fault-banner has-faults' : 'fault-banner';
+}
+
     // Sparkline gate
     if (d.spark_en) {
       document.querySelectorAll('.spark-wrap').forEach(el => el.style.display = 'block');
@@ -310,6 +376,7 @@ function setVal(id, val) {
   if (unit && !el.contains(unit)) el.appendChild(unit);
 }
  
+refreshData();
 setInterval(refreshData, 10000);
 </script>
 </body>

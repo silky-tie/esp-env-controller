@@ -1,4 +1,5 @@
 #pragma once
+#include "appGlobals.h"
 
 // ═══════════════════════════════════════════════════════════════
 //  nodeConfig.h / .cpp
@@ -26,3 +27,8 @@ void setupNode();   // called once from setup()
 void loopNode();    // called every loop()
 
 void dailyStatsLoop();
+
+// ── faults for webpage handling ───────────────────────────────────
+extern PersistentFault soilFaults[CFG_MAX_ZONES];
+extern PersistentFault faultAirTemp;
+extern PersistentFault faultHumidity;

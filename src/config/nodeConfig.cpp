@@ -99,7 +99,7 @@ size_t       sensorSlotCount = 0;
 PersistentFault faultAirTemp (TEMP_FAULT_HYSTERESIS_MS);
 PersistentFault faultHumidity(HUMIDITY_FAULT_HYSTERESIS_MS);
 #if ENABLE_SOIL
-static PersistentFault soilFaults[CFG_MAX_ZONES] = {
+    PersistentFault soilFaults[CFG_MAX_ZONES] = {
     PersistentFault(SOIL_FAULT_HYSTERESIS_MS),
     PersistentFault(SOIL_FAULT_HYSTERESIS_MS),
     PersistentFault(SOIL_FAULT_HYSTERESIS_MS),
