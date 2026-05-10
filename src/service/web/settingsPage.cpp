@@ -128,6 +128,29 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
       <input type="number" name="min_soil" value="%MIN_SOIL%" step="1" min="0" max="100">
     </div>
 
+    <h3>Environmental Control</h3>
+      <div class="row2">
+        <div class="field"><label>Cooling above °C</label>
+          <input type="number" name="temp_max" value="%TEMP_MAX%" step="0.5"></div>
+        <div class="field"><label>Night alert below °C</label>
+          <input type="number" name="temp_night_min" value="%TEMP_NIGHT_MIN%" step="0.5"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Mist below humidity %</label>
+          <input type="number" name="hum_min" value="%HUM_MIN%" step="1"></div>
+        <div class="field"><label>Stop misting above %</label>
+          <input type="number" name="hum_max" value="%HUM_MAX%" step="1"></div>
+      </div>
+    <h3>Mist Burst Timing</h3>
+      <div class="row2">
+        <div class="field"><label>Burst duration (sec)</label>
+          <input type="number" name="mist_on_s" value="%MIST_ON_S%" min="5" max="120"></div>
+        <div class="field"><label>Cooldown (min)</label>
+          <input type="number" name="mist_cd_m" value="%MIST_CD_M%" min="1" max="60"></div>
+      </div>
+      <div class="field" style="max-width:160px"><label>Daily cap (min)</label>
+        <input type="number" name="mist_cap_m" value="%MIST_CAP_M%" min="10" max="240"></div>
+
     <h3>MQTT</h3>
     <div class="field"><label>Broker IP</label>
       <input type="text" name="mqtt_host" value="%MQTT_HOST%" maxlength="64"></div>
@@ -321,6 +344,13 @@ static String buildZoneCards() {
                 "<input type='text' name='z" + zi + "_name' value='" +
                 String(active ? z.name : "") +
                 "' maxlength='23' placeholder='Zone name'></div>";
+        html += "<select name='z" + zi + "_role' style='background:var(--surface);border:1px solid "
+        "var(--border);color:var(--text-dim);font-family:var(--mono);font-size:.72rem;"
+        "padding:.3rem .5rem;border-radius:var(--r)'>"
+        "<option value='0'" + String(z.role == ZoneRole::WATER   ? " selected" : "") + ">Water</option>"
+        "<option value='1'" + String(z.role == ZoneRole::MIST    ? " selected" : "") + ">Mist</option>"
+        "<option value='2'" + String(z.role == ZoneRole::GENERIC ? " selected" : "") + ">Generic</option>"
+        "</select>";
         html += "</div>"; // zhead
 
         // ── Relay subsection ──────────────────────────────────
@@ -381,6 +411,15 @@ static void handleSettingsGet(AsyncWebServerRequest* req) {
     html.replace("%MQTT_PORT%", String(appCfg.mqttPort));
     html.replace("%GRAFANA_URL%", String(appCfg.grafanaUrl));
 
+    // Add to handleSettingsGet() after the existing replace calls:
+    html.replace("%TEMP_MAX%",       String(appCfg.tempMax, 1));
+    html.replace("%TEMP_NIGHT_MIN%", String(appCfg.tempNightMin, 1));
+    html.replace("%HUM_MIN%",        String(appCfg.humidityMin, 0));
+    html.replace("%HUM_MAX%",        String(appCfg.humidityMax, 0));
+    html.replace("%MIST_ON_S%",      String(appCfg.mistBurstOnSec));
+    html.replace("%MIST_CD_M%",      String(appCfg.mistBurstCooldownMin));
+    html.replace("%MIST_CAP_M%",     String(appCfg.mistDailyCapMin));
+
     html.replace("%SPARK_EN%", appCfg.sparkEnabled ? "checked" : "");
 
     html.replace("%EXT_EN%",    appCfg.extTempEnabled ? "checked" : "");
@@ -415,6 +454,14 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
     appCfg.maxHumidityPct     = getF("max_hum",   appCfg.maxHumidityPct);
     appCfg.minSoilMoisturePct = getF("min_soil",  appCfg.minSoilMoisturePct);
 
+    appCfg.tempMax           = getF("temp_max",      appCfg.tempMax);
+    appCfg.tempNightMin      = getF("temp_night_min", appCfg.tempNightMin);
+    appCfg.humidityMin       = getF("hum_min",        appCfg.humidityMin);
+    appCfg.humidityMax       = getF("hum_max",        appCfg.humidityMax);
+    appCfg.mistBurstOnSec    = (uint32_t)getF("mist_on_s", (float)appCfg.mistBurstOnSec);
+    appCfg.mistBurstCooldownMin = (uint32_t)getF("mist_cd_m", (float)appCfg.mistBurstCooldownMin);
+    appCfg.mistDailyCapMin   = (uint32_t)getF("mist_cap_m", (float)appCfg.mistDailyCapMin);
+
     if (req->hasParam("mqtt_host", true))
         strlcpy(appCfg.mqttHost, req->getParam("mqtt_host",true)->value().c_str(), sizeof(appCfg.mqttHost));
     if (req->hasParam("mqtt_port", true))
@@ -445,6 +492,7 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
         snprintf(k, sizeof(k), "z%d_rly_pin",  i); if (req->hasParam(k,true)) appCfg.zones[i].relayPin  = (uint8_t)req->getParam(k,true)->value().toInt();
         snprintf(k, sizeof(k), "z%d_soil_en",  i); appCfg.zones[i].soilEnabled  = getBool(k);
         snprintf(k, sizeof(k), "z%d_soil_pin", i); if (req->hasParam(k,true)) appCfg.zones[i].soilPin   = (uint8_t)req->getParam(k,true)->value().toInt();
+        snprintf(k, sizeof(k), "z%d_role", i);      if (req->hasParam(k, true)) appCfg.zones[i].role = (ZoneRole)req->getParam(k,true)->value().toInt();
     }
 
     cfgSave(appCfg);

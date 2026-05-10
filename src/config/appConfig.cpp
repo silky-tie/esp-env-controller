@@ -37,6 +37,15 @@ void cfgDefaults(AppConfig& cfg) {
     cfg.maxHumidityPct     = 90.0f;
     cfg.minSoilMoisturePct = 20.0f;
 
+    // Environment state handling
+    cfg.tempMax              = 28.0f;
+    cfg.tempNightMin         = 5.0f;
+    cfg.humidityMin          = 45.0f;
+    cfg.humidityMax          = 80.0f;
+    cfg.mistBurstOnSec       = 20;
+    cfg.mistBurstCooldownMin = 3;
+    cfg.mistDailyCapMin      = 60;
+
     // External DS18B20
     cfg.extTempEnabled = false;
     memset(cfg.extTempAddr, 0, sizeof(cfg.extTempAddr));
@@ -105,6 +114,15 @@ void cfgLoad(AppConfig& cfg) {
     cfg.maxHumidityPct     = prefs.getFloat("max_hum",   cfg.maxHumidityPct);
     cfg.minSoilMoisturePct = prefs.getFloat("min_soil",  cfg.minSoilMoisturePct);
 
+    // Environment state handling
+    cfg.tempMax = prefs.getFloat("env_temp_max", cfg.tempMax);
+    cfg.tempNightMin = prefs.getFloat("env_temp_night_min", cfg.tempNightMin);
+    cfg.humidityMin = prefs.getFloat("env_humidity_min", cfg.humidityMin);
+    cfg.humidityMax = prefs.getFloat("env_humidity_max", cfg.humidityMax);
+    cfg.mistBurstOnSec = prefs.getUInt("mist_burst_sec", cfg.mistBurstOnSec);
+    cfg.mistBurstCooldownMin = prefs.getUInt("mist_cooldown_min", cfg.mistBurstCooldownMin);
+    cfg.mistDailyCapMin = prefs.getUInt("mist_dailycap_min", cfg.mistDailyCapMin);
+
     // External DS18B20
     cfg.extTempEnabled = prefs.getBool("ext_en", cfg.extTempEnabled);
     prefs.getString("ext_label", cfg.extTempLabel, sizeof(cfg.extTempLabel));
@@ -124,6 +142,7 @@ void cfgLoad(AppConfig& cfg) {
         snprintf(key, sizeof(key), "z%d_soil_dry", i); cfg.zones[i].soilAdcDry   = prefs.getInt  (key, cfg.zones[i].soilAdcDry);
         snprintf(key, sizeof(key), "z%d_soil_wet", i); cfg.zones[i].soilAdcWet   = prefs.getInt  (key, cfg.zones[i].soilAdcWet);
         snprintf(key, sizeof(key), "z%d_ds18_en",  i); cfg.zones[i].ds18Enabled  = prefs.getBool (key, cfg.zones[i].ds18Enabled);
+        snprintf(key, sizeof(key), "z%d_role", i);      cfg.zones[i].role = (ZoneRole)prefs.getUChar(key, (uint8_t)cfg.zones[i].role);
         snprintf(key, sizeof(key), "z%d_ds18_lbl", i); prefs.getString(key, cfg.zones[i].ds18Label, sizeof(cfg.zones[i].ds18Label));
         snprintf(key, sizeof(key), "z%d_ds18_adr", i); prefs.getBytes (key, cfg.zones[i].ds18Addr,  sizeof(cfg.zones[i].ds18Addr));
     }
@@ -160,6 +179,14 @@ void cfgSave(const AppConfig& cfg) {
     prefs.putFloat("max_hum",   cfg.maxHumidityPct);
     prefs.putFloat("min_soil",  cfg.minSoilMoisturePct);
 
+    prefs.putFloat("env_temp_max", cfg.tempMax);
+    prefs.putFloat("env_temp_night_min", cfg.tempNightMin);
+    prefs.putFloat("env_humidity_min", cfg.humidityMin);
+    prefs.putFloat("env_humidity_max", cfg.humidityMax);
+    prefs.putUInt("mist_burst_sec", cfg.mistBurstOnSec);
+    prefs.putUInt("mist_cooldown_min", cfg.mistBurstCooldownMin);
+    prefs.putUInt("mist_dailycap_min", cfg.mistDailyCapMin);
+
     prefs.putBool  ("ext_en",    cfg.extTempEnabled);
     prefs.putString("ext_label", cfg.extTempLabel);
     prefs.putBytes ("ext_addr",  cfg.extTempAddr, sizeof(cfg.extTempAddr));
@@ -176,6 +203,7 @@ void cfgSave(const AppConfig& cfg) {
         snprintf(key, sizeof(key), "z%d_soil_wet", i); prefs.putInt   (key, cfg.zones[i].soilAdcWet);
         snprintf(key, sizeof(key), "z%d_ds18_en",  i); prefs.putBool  (key, cfg.zones[i].ds18Enabled);
         snprintf(key, sizeof(key), "z%d_ds18_lbl", i); prefs.putString(key, cfg.zones[i].ds18Label);
+        snprintf(key, sizeof(key), "z%d_role", i);      prefs.putUChar (key, (uint8_t)cfg.zones[i].role);
         snprintf(key, sizeof(key), "z%d_ds18_adr", i); prefs.putBytes (key, cfg.zones[i].ds18Addr, sizeof(cfg.zones[i].ds18Addr));
     }
 

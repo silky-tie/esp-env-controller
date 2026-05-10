@@ -1,5 +1,6 @@
 #include "dailyStats.h"
 #include "mqtt.h"
+#include "output/mistController.h"
 #include <math.h>
 #include <Preferences.h>
 
@@ -135,11 +136,13 @@ void dailyStatsReset() {
     s_ext_minTempC =  999.0f;
     
     // flow
+    mistControllerDailyReset();
     //flowResetDaily();
 
     s_prefs.begin("dailystats", false);
     s_prefs.clear();
     s_prefs.end();
+
 }
 
 DailyStats dailyStatsGet() { return s_stats; }

@@ -19,8 +19,15 @@ constexpr size_t CFG_ZONE_NAME_LEN = 24;
 constexpr size_t  CFG_DS18_ADDR_LEN = 8;    // 64-bit OneWire ROM address
 constexpr uint8_t CFG_MAX_ZONES   = 4;    // expandable
 
+enum class ZoneRole : uint8_t {
+    WATER = 0,
+    MIST = 1,
+    GENERIC  = 2
+};
+
 struct ZoneConfig {
     char    name[CFG_ZONE_NAME_LEN];  // e.g. "Raised Bed 1"
+    ZoneRole role;
 
         // ── Relay ─────────────────────────────────────────
     bool    relayEnabled;
@@ -59,6 +66,15 @@ struct AppConfig {
     float   minHumidityPct;
     float   maxHumidityPct;
     float   minSoilMoisturePct;
+
+    // ── Environment state handling ───────────────────────────────────
+    float tempMax;
+    float  tempNightMin;
+    float  humidityMin;
+    float  humidityMax;
+    uint32_t mistBurstOnSec;
+    uint32_t mistBurstCooldownMin;
+    uint32_t mistDailyCapMin;
 
     // ── External DS18B20 (outside air temp) ──────────
     bool     extTempEnabled;

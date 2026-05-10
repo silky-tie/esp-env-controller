@@ -10,6 +10,7 @@ enum GHEventType {
     EVT_SENSOR_RECOVERED,
 
     // Health events
+    EVT_ENV_STATE_CHANGE,
     EVT_TEMP_FAULT,
     EVT_TEMP_RECOVERED,
     EVT_HUMIDITY_FAULT,
@@ -21,6 +22,9 @@ enum GHEventType {
     EVT_RELAY_ON,
     EVT_RELAY_OFF,
     EVT_RELAY_SAFETY_CUTOFF,    // max-on timeout tripped
+    EVT_MIST_BURST_START,
+    EVT_MIST_BURST_END,
+    EVT_MIST_DAILY_CAP,
 
     // Connectivity
     EVT_WIFI_LOST,

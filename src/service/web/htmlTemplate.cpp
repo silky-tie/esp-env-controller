@@ -221,7 +221,17 @@ const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
     <div class="spark-wrap" style="display:none">
     <div id="spark-lux" style="width:80px;height:28px"></div></div>
   </div>
-</div>
+  </div>
+
+  <div class="card">
+  <div class="card-label">Environment</div>
+  <div class="card-inner">
+    <div class="card-text">
+      <div class="card-value" style="font-size:1.1rem" id="env-state">%ENV_STATE%</div>
+      <div class="card-sub" id="env-sub">—</div>
+    </div>
+    </div>
+  </div>
 
   <!-- Relay zones — dynamically built server-side -->
   <div class="card card-relay">
@@ -361,9 +371,29 @@ function refreshData() {
   const faultEl = document.getElementById('fault-items');
   faultEl.innerHTML = items.join('');
   banner.className = items.length > 0 ? 'fault-banner has-faults' : 'fault-banner';
-}
+  }
 
-    // Sparkline gate
+  //env state 
+  const STATE_LABELS = {
+    night_idle:     ['Night',        'var(--text-dim)', 'Monitoring only'],
+    morning_warmup: ['Warming Up',   'var(--amber)',    'Below 20°C'],
+    optimal:        ['Optimal ✓',    'var(--green)',    'All conditions good'],
+    stress_heat:    ['Cooling',      'var(--amber)',    'Misting active'],
+    stress_humid:   ['High Humidity','var(--red)',      'Misting suspended'],
+    stress_cold:    ['Cold Warning', '#818cf8',         'Check heating']
+  };
+
+  if (d.env_state) {
+    const [label, colour, sub] = STATE_LABELS[d.env_state] || ['Unknown', 'var(--text-dim)', ''];
+    const el = document.getElementById('env-state');
+    el.textContent = label;
+    el.style.color = colour;
+    const subEl = document.getElementById('env-sub');
+    if (subEl) subEl.textContent = sub;
+  }
+
+
+  // Sparkline gate
     if (d.spark_en) {
       document.querySelectorAll('.spark-wrap').forEach(el => el.style.display = 'block');
       if (!window._sparkLoaded) { fetchSparklines(); window._sparkLoaded = true; }

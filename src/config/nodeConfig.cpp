@@ -22,6 +22,8 @@
 #include "health/greenhouseHealth.h"
 #include "service/web/sparkline.h"
 #include "service/dailyStats.h"
+#include "health/envController.h"
+#include "output/mistController.h"
 #include <esp_system.h>
 
 #if ENABLE_BME280
@@ -295,6 +297,9 @@ void loopNode() {
         publishAllStates();
         prevHealth = greenhouseHealth;
     }
+
+    envControllerUpdate();
+    mistControllerUpdate();
 
     #if ENABLE_RELAY
         relayLoopAll();

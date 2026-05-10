@@ -1,0 +1,15 @@
+#pragma once
+#include <cstdint>
+
+enum class GHEnvState : uint8_t {
+    NIGHT_IDLE,
+    MORNING_WARMUP,
+    OPTIMAL,
+    STRESS_HEAT,
+    STRESS_HUMID,
+    STRESS_COLD
+};
+
+const char* envStateStr(GHEnvState s);
+void envControllerUpdate();
+GHEnvState envGetState();

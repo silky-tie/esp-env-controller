@@ -8,6 +8,8 @@
 #include "output/relay.h"
 #include "service/web/sparkline.h"
 #include "service/dailyStats.h"
+#include "health/envController.h"
+#include "output/mistController.h"
 #include <Arduino.h>
 #include <WiFi.h>
 
@@ -65,6 +67,9 @@ static void handleDashboard(AsyncWebServerRequest* req) {
     html.replace("%FIRM%",      FW_VERSION);
     html.replace("%HARDWARE%",  HARDWARE_NAME);
     html.replace("%HEALTH%",    ghHealthStr(greenhouseHealth));
+    html.replace("%ENV_STATE%", envStateStr(envGetState()));
+    html.replace("%ENV_SUB%",   "");    // populated by JS via refreshData()
+    html.replace("%LUX_ICON%",  "");    // populated by JS via refreshData()
     html.replace("%GRAFANA_URL%", String(appCfg.grafanaUrl));
 
     html.replace("%AIR_TEMP%",  fmtFloat(t_airTemp,  1));
@@ -128,6 +133,8 @@ static void handleDataJson(AsyncWebServerRequest* req) {
     json += "\"relay\":"     + relays + ",";
     json += "\"health\":\""  + String(ghHealthStr(greenhouseHealth)) + "\",";
 
+    json += "\"env_state\":\"" + String(envStateStr(envGetState())) + "\",";
+    
 
     json += "\"faults\":{";
     json += "\"temp\":{\"active\":" + String(faultAirTemp.active ? "true":"false");
