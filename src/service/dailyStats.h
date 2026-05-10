@@ -10,6 +10,12 @@ struct DailyStats {
     float maxTempC;
     float minTempC;
 
+    //external temperature
+    float avgExtDayTempC;
+    float avgExtNightTempC;
+    float maxExtTempC;
+    float minExtTempC;
+
     //light
     float daylightHours;    //lux > 10
     float sunlightHours;    //lux > 10000

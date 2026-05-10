@@ -6,6 +6,7 @@
 //sample every 60s = 1440 samples/day
 #define SAMPLE_INTERVAL_MS 60000UL
 #define EXPECTED_SAMPLES 1440
+#define luxDayThreshold 10.0f
 
 static DailyStats s_stats;
 static Preferences s_prefs;
@@ -22,6 +23,14 @@ static float    s_sunlightMins   = 0;
 static uint32_t s_totalSamples   = 0;
 static float    s_maxTempC       = -999.0f;
 static float    s_minTempC       =  999.0f;
+
+static float    s_ext_dayTempSum     = 0;
+static float    s_ext_dayTempCount   = 0;
+static float    s_ext_nightTempSum   = 0;
+static float    s_ext_nightTempCount = 0;
+static float    s_ext_maxTempC       = -999.0f;
+static float    s_ext_minTempC       =  999.0f;
+
 static uint32_t s_lastSampleMS   = 0;
 static uint8_t  s_accumDay       = 255;
 
@@ -34,13 +43,17 @@ void dailyStatsInit() {
     s_totalSamples = 0;
     s_maxTempC = -999.0f;
     s_minTempC =  999.0f;
+    s_ext_dayTempSum = s_ext_dayTempCount = 0;
+    s_ext_nightTempSum = s_ext_nightTempCount = 0;
+    s_ext_maxTempC = -999.0f;
+    s_ext_minTempC =  999.0f;
     s_accumDay = 255;
     s_lastSampleMS = 0;
 
     dailyStatsLoad();  // overwrite with saved values if valid
 }
 
-void dailyStatsUpdate(float tempC, float humidity, float lux) {
+void dailyStatsUpdate(float tempC, float humidity, float lux, float extTempC) {
     if (millis() - s_lastSampleMS < SAMPLE_INTERVAL_MS) return;
     struct tm ti;
     if (getLocalTime(&ti) && ti.tm_year > 120) {
@@ -64,11 +77,19 @@ void dailyStatsUpdate(float tempC, float humidity, float lux) {
 
     //temperature
     if (!isnan(tempC)) {
-        bool isDay = (!isnan(lux) && lux > 10.0f);
+        bool isDay = (!isnan(lux) && lux > luxDayThreshold);
         if (isDay) { s_dayTempSum += tempC; s_dayTempCount++; }
         else { s_nightTempSum += tempC; s_nightTempCount++; }
         if (tempC > s_maxTempC) s_maxTempC = tempC;
         if (tempC < s_minTempC) s_minTempC = tempC;
+    }
+
+    if (!isnan(extTempC)) {
+        bool isDay = (!isnan(lux) && lux > luxDayThreshold);
+        if (isDay) { s_ext_dayTempSum += extTempC; s_ext_dayTempCount++; }
+        else { s_ext_nightTempSum += extTempC; s_ext_nightTempCount++; }
+        if (extTempC > s_ext_maxTempC) s_ext_maxTempC = extTempC;
+        if (extTempC < s_ext_minTempC) s_ext_minTempC = extTempC;
     }
 
     // humidity
@@ -76,7 +97,7 @@ void dailyStatsUpdate(float tempC, float humidity, float lux) {
 
     // light
     if (!isnan(lux)) {
-        if (lux > 10.0f) s_daylightMins++;
+        if (lux > luxDayThreshold) s_daylightMins++;
         if (lux > 10000.0f) s_sunlightMins++;
     }
 
@@ -90,6 +111,10 @@ void dailyStatsReset() {
     s_stats.avgHumidityPct = s_humCount > 0 ? s_humSum / s_humCount : NAN;
     s_stats.daylightHours = s_daylightMins / 60.0f;
     s_stats.sunlightHours = s_sunlightMins / 60.0f;
+
+    s_stats.avgExtDayTempC = s_ext_dayTempCount > 0 ? s_ext_dayTempSum / s_ext_dayTempCount : NAN;
+    s_stats.avgExtNightTempC = s_ext_nightTempCount > 0 ? s_ext_nightTempSum / s_ext_nightTempCount : NAN;
+    
     s_stats.sampleCount = s_totalSamples;
     s_stats.valid = (s_totalSamples >= (EXPECTED_SAMPLES * 0.8f));
 
@@ -101,8 +126,12 @@ void dailyStatsReset() {
     s_totalSamples = 0;
     s_stats.maxTempC = s_maxTempC;
     s_stats.minTempC = s_minTempC;
+    s_ext_dayTempSum = s_ext_dayTempCount = 0;
+    s_ext_nightTempSum = s_ext_nightTempCount = 0;
     s_maxTempC = -999.0f;
     s_minTempC =  999.0f;
+    s_ext_maxTempC = -999.0f;
+    s_ext_minTempC =  999.0f;
     
     // flow
     //flowResetDaily();
@@ -126,6 +155,10 @@ String dailyStatsJson() {
     j += "\"avg_humidity\":"   + f(s_stats.avgHumidityPct,0) + ",";
     j += "\"daylight_hrs\":"   + f(s_stats.daylightHours)  + ",";
     j += "\"sunlight_hrs\":"   + f(s_stats.sunlightHours)  + ",";
+    j += "\"avg_ext_day_temp\":"   + f(s_stats.avgExtDayTempC)   + ",";
+    j += "\"avg_ext_night_temp\":" + f(s_stats.avgExtNightTempC)  + ",";
+    j += "\"max_ext_temp\":" + (s_stats.maxExtTempC <= -990.0f ? String("null") : f(s_stats.maxExtTempC)) + ",";
+    j += "\"min_ext_temp\":" + (s_stats.minExtTempC >= 990.0f  ? String("null") : f(s_stats.minExtTempC)) + ",";
 
     //j += "\"water_litres\":"   + f(s_stats.waterLitres, 2) + ",";
     
@@ -145,12 +178,19 @@ String dailyStatsLiveJson() {
     float liveAvgDay  = s_dayTempCount  > 0 ? s_dayTempSum  / s_dayTempCount  : NAN;
     float liveAvgNight= s_nightTempCount> 0 ? s_nightTempSum/ s_nightTempCount : NAN;
     float liveAvgHum  = s_humCount      > 0 ? s_humSum      / s_humCount       : NAN;
-
+    float liveAvgExtDay = s_ext_dayTempCount > 0 ? s_ext_dayTempSum / s_ext_dayTempCount : NAN;
+    float liveAvgExtNight = s_ext_nightTempCount > 0 ? s_ext_nightTempSum / s_ext_nightTempCount : NAN;
+    
     String j = "{";
     j += "\"avg_day_temp\":"   + f(liveAvgDay)              + ",";
     j += "\"avg_night_temp\":" + f(liveAvgNight)            + ",";
     j += "\"max_temp\":" + (s_maxTempC <= -990.0f ? String("null") : f(s_maxTempC)) + ",";
     j += "\"min_temp\":" + (s_minTempC >= 990.0f  ? String("null") : f(s_minTempC)) + ",";
+
+    j += "\"avg_ext_day_temp\":"   + f(liveAvgExtDay)              + ",";
+    j += "\"avg_ext_night_temp\":" + f(liveAvgExtNight)            + ",";
+    j += "\"max_ext_temp\":" + (s_ext_maxTempC <= -990.0f ? String("null") : f(s_ext_maxTempC)) + ",";
+    j += "\"min_ext_temp\":" + (s_ext_minTempC >= 990.0f  ? String("null") : f(s_ext_minTempC)) + ",";
     
     j += "\"avg_humidity\":"   + f(liveAvgHum, 0)           + ",";
     j += "\"daylight_hrs\":"   + f(s_daylightMins / 60.0f)  + ",";
@@ -182,10 +222,6 @@ void midnightReset() {
     }
 }
 
-bool dailyStatsRtcValid() {
-    return s_totalSamples > 0;  // if samples > 0, RTC survived the reboot
-}
-
 void dailyStatsSave() {
     s_prefs.begin("dailystats", false);
     s_prefs.putFloat("dts",  s_dayTempSum);
@@ -199,6 +235,13 @@ void dailyStatsSave() {
     s_prefs.putUInt("ts",    s_totalSamples);
     s_prefs.putFloat("max",  s_maxTempC);
     s_prefs.putFloat("min",  s_minTempC);
+    s_prefs.putFloat("ext_dts",  s_ext_dayTempSum);
+    s_prefs.putFloat("ext_dtc",  s_ext_dayTempCount);
+    s_prefs.putFloat("ext_nts",  s_ext_nightTempSum);
+    s_prefs.putFloat("ext_ntc",  s_ext_nightTempCount);
+    s_prefs.putFloat("ext_max",  s_ext_maxTempC);
+    s_prefs.putFloat("ext_min",  s_ext_minTempC);
+
     s_prefs.putUChar("day",  s_accumDay);
     s_prefs.putUInt("lsms",  (uint32_t)(millis() / 1000)); // save uptime-seconds not ms
     s_prefs.end();
@@ -237,6 +280,12 @@ void dailyStatsLoad() {
     s_totalSamples  = s_prefs.getUInt("ts",    0);
     s_maxTempC      = s_prefs.getFloat("max",  -999.0f);
     s_minTempC      = s_prefs.getFloat("min",   999.0f);
+    s_ext_dayTempSum    = s_prefs.getFloat("ext_dts",  0);
+    s_ext_dayTempCount  = s_prefs.getFloat("ext_dtc",  0);
+    s_ext_nightTempSum  = s_prefs.getFloat("ext_nts",  0);
+    s_ext_nightTempCount= s_prefs.getFloat("ext_ntc",  0);
+    s_ext_maxTempC      = s_prefs.getFloat("ext_max",  -999.0f);
+    s_ext_minTempC      = s_prefs.getFloat("ext_min",   999.0f);
     s_accumDay      = savedDay;
     s_prefs.end();
 
@@ -249,7 +298,9 @@ void dailyStatsLoop()
     dailyStatsUpdate(
         t_airTemp,
         t_humidity,
-        t_lux);
+        t_lux,
+        t_extTemp
+    );
 
     midnightReset();
 }
