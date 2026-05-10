@@ -37,6 +37,9 @@ void mqttPublishTelemetry() {
     if (appCfg.extTempEnabled)
         doc["ext_temp"] = t_extTemp;   // still null if NAN, but key is present
 
+    if (appCfg.extTempEnabled)
+        doc["temp_diff"] = t_airTemp - t_extTemp;
+
     // ── Zones — only include enabled ones ─────────────────────
     JsonArray zones = doc.createNestedArray("zones");
     for (uint8_t i = 0; i < appCfg.zoneCount; i++) {
