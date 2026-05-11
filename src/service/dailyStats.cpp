@@ -8,7 +8,6 @@
 #define SAMPLE_INTERVAL_MS 60000UL
 #define EXPECTED_SAMPLES 1440
 #define luxDayThreshold 10.0f
-static bool s_midnightDone = false;
 
 static DailyStats s_stats;
 static Preferences s_prefs;
@@ -60,11 +59,6 @@ void dailyStatsUpdate(float tempC, float humidity, float lux, float extTempC) {
     struct tm ti;
     if (getLocalTime(&ti) && ti.tm_year > 120) {
         if (s_accumDay == 255) s_accumDay = ti.tm_mday;
-        if (ti.tm_mday != s_accumDay) {
-            // Day has changed since last sample, so reset stats for new day
-            dailyStatsReset();
-            s_accumDay = ti.tm_mday;
-        }
     }
 
     s_lastSampleMS = millis();
@@ -106,19 +100,7 @@ void dailyStatsUpdate(float tempC, float humidity, float lux, float extTempC) {
 
 }
 
-void dailyStatsReset() {
-    
-    s_stats.avgDayTempC = s_dayTempCount > 0 ? s_dayTempSum / s_dayTempCount : NAN;
-    s_stats.avgNightTempC = s_nightTempCount > 0 ? s_nightTempSum / s_nightTempCount : NAN;
-    s_stats.avgHumidityPct = s_humCount > 0 ? s_humSum / s_humCount : NAN;
-    s_stats.daylightHours = s_daylightMins / 60.0f;
-    s_stats.sunlightHours = s_sunlightMins / 60.0f;
-
-    s_stats.avgExtDayTempC = s_ext_dayTempCount > 0 ? s_ext_dayTempSum / s_ext_dayTempCount : NAN;
-    s_stats.avgExtNightTempC = s_ext_nightTempCount > 0 ? s_ext_nightTempSum / s_ext_nightTempCount : NAN;
-    
-    s_stats.sampleCount = s_totalSamples;
-    s_stats.valid = (s_totalSamples >= (EXPECTED_SAMPLES * 0.8f));
+void dailyStatsClearAccumulators() {
 
     // reset accumulators
     s_dayTempSum = s_dayTempCount = 0;
@@ -126,8 +108,6 @@ void dailyStatsReset() {
     s_humSum = s_humCount = 0;
     s_daylightMins = s_sunlightMins = 0;
     s_totalSamples = 0;
-    s_stats.maxTempC = s_maxTempC;
-    s_stats.minTempC = s_minTempC;
     s_ext_dayTempSum = s_ext_dayTempCount = 0;
     s_ext_nightTempSum = s_ext_nightTempCount = 0;
     s_maxTempC = -999.0f;
@@ -142,7 +122,27 @@ void dailyStatsReset() {
     s_prefs.begin("dailystats", false);
     s_prefs.clear();
     s_prefs.end();
+}
 
+void endDayStatsCalc()
+{
+    s_stats.avgDayTempC = s_dayTempCount > 0 ? s_dayTempSum / s_dayTempCount : NAN;
+    s_stats.avgNightTempC = s_nightTempCount > 0 ? s_nightTempSum / s_nightTempCount : NAN;
+    s_stats.avgHumidityPct = s_humCount > 0 ? s_humSum / s_humCount : NAN;
+    s_stats.daylightHours = s_daylightMins / 60.0f;
+    s_stats.sunlightHours = s_sunlightMins / 60.0f;
+
+    // ── Copy max/min before accumulators are cleared ──────────
+    s_stats.maxTempC    = (s_maxTempC    <= -990.0f) ? NAN : s_maxTempC;
+    s_stats.minTempC    = (s_minTempC    >=  990.0f) ? NAN : s_minTempC;
+    s_stats.maxExtTempC = (s_ext_maxTempC <= -990.0f) ? NAN : s_ext_maxTempC;
+    s_stats.minExtTempC = (s_ext_minTempC >=  990.0f) ? NAN : s_ext_minTempC;
+
+    s_stats.avgExtDayTempC = s_ext_dayTempCount > 0 ? s_ext_dayTempSum / s_ext_dayTempCount : NAN;
+    s_stats.avgExtNightTempC = s_ext_nightTempCount > 0 ? s_ext_nightTempSum / s_ext_nightTempCount : NAN;
+
+    s_stats.sampleCount = s_totalSamples;
+    s_stats.valid = (s_totalSamples >= (EXPECTED_SAMPLES * 0.8f));
 }
 
 DailyStats dailyStatsGet() { return s_stats; }
@@ -208,20 +208,27 @@ String dailyStatsLiveJson() {
 void midnightReset() {
     struct tm ti;
     if (getLocalTime(&ti) && ti.tm_year > 120) {
-        bool isMidnight = (ti.tm_hour == 23 && ti.tm_min == 59);
 
-        if (isMidnight && !s_midnightDone) {
-            //s_stats.waterLitres = flowGetDailyLitres(); 
-            dailyStatsReset();
-            //flowResetDaily();
+        if (s_accumDay == 255) return;
+
+        if (ti.tm_mday != s_accumDay) {
+        
+            //s_stats.waterLitres = flowGetDailyLitres();
+            endDayStatsCalc();
             
             if (s_stats.sampleCount > 10) {
-            String statsJson = dailyStatsJson();
-            mqttPublishState(TOPIC_DAILY, statsJson.c_str());
+                String statsJson = dailyStatsJson();
+                mqttPublishState(TOPIC_DAILY, statsJson.c_str());
             }
-            s_midnightDone = true;
+
+            dailyStatsClearAccumulators();
+
+            //flowResetDaily();
+            
+            s_accumDay = ti.tm_mday;
+            dailyStatsSave();
         }
-    if (!isMidnight) s_midnightDone = false;
+    
     }
 }
 
@@ -246,8 +253,6 @@ void dailyStatsSave() {
     s_prefs.putFloat("ext_min",  s_ext_minTempC);
 
     s_prefs.putUChar("day",  s_accumDay);
-    s_prefs.putUChar("mdn_done", s_midnightDone ? 1 : 0);
-    s_prefs.putUChar("mdn_day",  s_accumDay);
     s_prefs.putUInt("lsms",  (uint32_t)(millis() / 1000)); // save uptime-seconds not ms
     s_prefs.end();
 }
@@ -292,9 +297,6 @@ void dailyStatsLoad() {
     s_ext_maxTempC      = s_prefs.getFloat("ext_max",  -999.0f);
     s_ext_minTempC      = s_prefs.getFloat("ext_min",   999.0f);
     s_accumDay      = savedDay;
-    uint8_t mdnDay  = s_prefs.getUChar("mdn_day",  255);
-    uint8_t mdnDone = s_prefs.getUChar("mdn_done", 0);
-    s_midnightDone  = (mdnDone == 1 && mdnDay == savedDay);
     s_prefs.end();
 
     Serial.printf("[Daily] NVS: loaded %d samples for day %d\n",

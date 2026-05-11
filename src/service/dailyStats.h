@@ -36,6 +36,7 @@ bool dailyStatsRtcValid();  // returns true if RTC data survived
 void dailyStatsInit();
 void dailyStatsUpdate(float tempC, float humidity, float lux);
 void dailyStatsReset();
+void endDayStatsCalc();
 void midnightReset();
 
 void dailyStatsSave();
