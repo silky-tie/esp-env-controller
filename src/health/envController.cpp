@@ -5,8 +5,6 @@
 #include "service/mqtt.h"
 #include <Arduino.h>
 
-
-
 static GHEnvState s_state     = GHEnvState::NIGHT_IDLE;
 static GHEnvState s_lastState = GHEnvState::NIGHT_IDLE;
 static uint32_t   s_stateEnteredAt = 0;
@@ -16,20 +14,65 @@ static const uint32_t CONFIRM_MS = 120000;  // 2 minutes
 static GHEnvState     s_pending     = GHEnvState::NIGHT_IDLE;
 static uint32_t       s_pendingSince = 0;
 
+// ──── Lux tracker ─────────────────────────────────────────────
+static float s_lastLux = NAN;
+static uint32_t s_lastLuxTime = 0;
+static bool s_luxRising = false;
+
+static void updateLuxDirection(float lux) {
+    uint32_t now = millis();
+    if (!isnan(s_lastLux) && (now - s_lastLuxTime) > 120000) {  // 2 minutes
+        s_luxRising = (lux > s_lastLux + 5.0f);
+        s_lastLux = lux;
+        s_lastLuxTime = now;
+    } else if (isnan(s_lastLux)) {
+        s_lastLux = lux;
+        s_lastLuxTime = now;
+    }   
+}
+
+// ──── EnvState tracker ─────────────────────────────────────────────
+
 static GHEnvState evaluateDesiredState() {
     float temp = t_airTemp;
     float hum  = t_humidity;
     float lux  = t_lux;
 
-    bool  isDay  = !isnan(lux) && lux > 50.0f;
-    bool  isWarm = !isnan(temp) && temp > 20.0f;
+    bool luxValid = !isnan(lux);
+    bool tempValid = !isnan(temp);
+    bool humValid = !isnan(hum);
 
-    if (!isDay)                                     return GHEnvState::NIGHT_IDLE;
-    if (!isnan(temp) && temp < appCfg.tempNightMin) return GHEnvState::STRESS_COLD;
-    if (!isWarm)                                    return GHEnvState::MORNING_WARMUP;
-    if (!isnan(hum) && hum > appCfg.humidityMax)   return GHEnvState::STRESS_HUMID;
-    if (!isnan(temp) && temp > appCfg.tempMax)      return GHEnvState::STRESS_HEAT;
-    if (!isnan(hum) && hum < appCfg.humidityMin)    return GHEnvState::STRESS_HEAT;
+    if (luxValid) updateLuxDirection(lux);
+
+    // Night
+    bool isDark = !luxValid || lux < 40.0f;
+    bool isDawn = luxValid && lux < 1000.0f && s_luxRising;
+    bool isNight = isDark || !isDawn;
+
+    // Cold stress
+    if (tempValid && temp < appCfg.tempNightMin)
+        return GHEnvState::STRESS_COLD;
+
+    // Night idle but not cold stress
+    if (isNight)
+        return GHEnvState::NIGHT_IDLE;
+
+    // Day management
+    if (humValid && hum > appCfg.humidityMax)
+        return GHEnvState::STRESS_HUMID;
+    
+    if (tempValid && temp > appCfg.tempMax)
+        return GHEnvState::STRESS_HEAT;
+    
+    if (humValid && hum < appCfg.humidityMin)
+        return GHEnvState::STRESS_DRY;
+
+    bool isDayTime = luxValid && lux > 200.0f;
+    if (tempValid && 
+        temp < 20.0f &&
+        (isDawn || isDayTime))  
+        return GHEnvState::MORNING_WARMUP;
+
     return GHEnvState::OPTIMAL;
 }
 
@@ -88,6 +131,7 @@ const char* envStateStr(GHEnvState s) {
         case GHEnvState::STRESS_HEAT:    return "stress_heat";
         case GHEnvState::STRESS_HUMID:   return "stress_humid";
         case GHEnvState::STRESS_COLD:    return "stress_cold";
+        case GHEnvState::STRESS_DRY:     return "stress_dry";
         default:                          return "unknown";
     }
 }

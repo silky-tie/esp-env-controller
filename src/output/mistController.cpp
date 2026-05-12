@@ -20,7 +20,7 @@ void mistControllerUpdate() {
     uint32_t   now   = millis();
 
     // Only mist during heat stress
-    bool shouldMist = (state == GHEnvState::STRESS_HEAT);
+    bool shouldMist = (state == GHEnvState::STRESS_HEAT || state == GHEnvState::STRESS_DRY);
 
     // Daily cap
     if (s_dailyMistMs >= maxDailyMistMs) shouldMist = false;
