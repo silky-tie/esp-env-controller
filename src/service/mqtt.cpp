@@ -90,6 +90,11 @@ void mqttPublishState(const char* topic, const char* value) {
     mqttClient.publish(topic, value, true);  // retained
 }
 
+//── Daily stats publishing ──────────────────────────────────────────
+void mqttPublishDaily(const char* topic, const char* value) {
+    mqttClient.publish(topic, value, false);  // retained
+}
+
 void publishAllStates() {
     if (!mqttClient.connected()) return;
     for (size_t i = 0; i < statesCount; i++) {

@@ -12,6 +12,9 @@
 static DailyStats s_stats;
 static Preferences s_prefs;
 
+static bool     s_midnightArmed   = false;
+static uint32_t s_midnightArmedAt = 0;
+
 //accumulators
 static float    s_dayTempSum     = 0;
 static float    s_dayTempCount   = 0;
@@ -207,28 +210,41 @@ String dailyStatsLiveJson() {
 
 void midnightReset() {
     struct tm ti;
-    if (getLocalTime(&ti) && ti.tm_year > 120) {
+    if (!getLocalTime(&ti) || ti.tm_year <= 120) return;
+    if (s_accumDay == 255) return;
 
-        if (s_accumDay == 255) return;
+    bool isMidnight = (ti.tm_hour == 0 && ti.tm_min == 0);
 
-        if (ti.tm_mday != s_accumDay) {
-        
-            //s_stats.waterLitres = flowGetDailyLitres();
-            endDayStatsCalc();
-            
-            if (s_stats.sampleCount > 10) {
-                String statsJson = dailyStatsJson();
-                mqttPublishState(TOPIC_DAILY, statsJson.c_str());
-            }
+    // Arm when midnight first detected
+    if (isMidnight && !s_midnightArmed) {
+        s_midnightArmed   = true;
+        s_midnightArmedAt = millis();
+        return;  // wait for hysteresis
+    }
 
-            dailyStatsClearAccumulators();
+    // Disarm when clock moves past 00:00
+    if (!isMidnight) {
+        s_midnightArmed = false;
+        return;
+    }
 
-            //flowResetDaily();
-            
-            s_accumDay = ti.tm_mday;
-            dailyStatsSave();
+    // Still at midnight — check hysteresis (15s confirmed)
+    if (s_midnightArmed &&
+        millis() - s_midnightArmedAt >= 15000 &&
+        ti.tm_mday != s_accumDay) {
+
+        endDayStatsCalc();
+
+        if (s_stats.sampleCount > 100) {
+            String statsJson = dailyStatsJson();
+            // Non-retained — prevents replay on MQTT reconnect
+            mqttClient.publish(TOPIC_DAILY, statsJson.c_str(), false);
         }
-    
+
+        dailyStatsClearAccumulators();
+        s_accumDay    = ti.tm_mday;
+        s_midnightArmed = false;
+        dailyStatsSave();
     }
 }
 

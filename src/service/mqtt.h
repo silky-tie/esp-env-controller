@@ -13,6 +13,7 @@ bool mqttPublishDue();
 // Targeted publish helpers
 void mqttPublishEvent(GHEventType evt, const char* detail = nullptr);
 void mqttPublishState(const char* topic, const char* value);
+void mqttPublishDaily(const char* topic, const char* value);
 void publishAllStates();
 
 // Subscribe handlers (called on connect)
