@@ -36,6 +36,7 @@ enum GHEventType {
 inline const char* eventToString(GHEventType evt) {
     switch (evt) {
         case EVT_BOOT:                  return "boot";
+        case EVT_ENV_STATE_CHANGE:      return "env_state_change";
         case EVT_SENSOR_FAULT:          return "sensor_fault";
         case EVT_SENSOR_RECOVERED:      return "sensor_recovered";
         case EVT_TEMP_FAULT:            return "temp_fault";

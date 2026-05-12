@@ -238,7 +238,7 @@ void midnightReset() {
         if (s_stats.sampleCount > 100) {
             String statsJson = dailyStatsJson();
             // Non-retained — prevents replay on MQTT reconnect
-            mqttClient.publish(TOPIC_DAILY, statsJson.c_str(), false);
+            mqttPublishDaily(TOPIC_DAILY, statsJson.c_str());
         }
 
         dailyStatsClearAccumulators();
