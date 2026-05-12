@@ -380,6 +380,7 @@ function refreshData() {
     optimal:        ['Optimal ✓',    'var(--green)',    'All conditions good'],
     stress_heat:    ['Cooling',      'var(--amber)',    'Misting active'],
     stress_humid:   ['High Humidity','var(--red)',      'Misting suspended'],
+    stress_dry:     ['Dry Conditions', 'var(--amber)',    'Misting active'],
     stress_cold:    ['Cold Warning', '#818cf8',         'Check heating']
   };
 
