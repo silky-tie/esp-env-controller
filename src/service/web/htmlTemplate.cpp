@@ -377,6 +377,7 @@ function refreshData() {
   const STATE_LABELS = {
     night_idle:     ['Night',        'var(--text-dim)', 'Monitoring only'],
     morning_warmup: ['Warming Up',   'var(--amber)',    'Below 20°C'],
+    cool:           ['Cool Day',     '#60a5fa',         'Below 20°C'],   
     optimal:        ['Optimal ✓',    'var(--green)',    'All conditions good'],
     stress_heat:    ['Cooling',      'var(--amber)',    'Misting active'],
     stress_humid:   ['High Humidity','var(--red)',      'Misting suspended'],

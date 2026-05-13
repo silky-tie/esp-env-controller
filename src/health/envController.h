@@ -4,6 +4,7 @@
 enum class GHEnvState : uint8_t {
     NIGHT_IDLE,
     MORNING_WARMUP,
+    COOL,
     OPTIMAL,
     STRESS_HEAT,
     STRESS_HUMID,

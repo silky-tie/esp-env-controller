@@ -47,7 +47,8 @@ static GHEnvState evaluateDesiredState() {
     // Night
     bool isDark = !luxValid || lux < 40.0f;
     bool isDawn = luxValid && lux < 1000.0f && s_luxRising;
-    bool isNight = isDark || !isDawn;
+    bool isDay = luxValid && lux > 1000.0f;
+    bool isNight = isDark && !isDawn && !isDay;
 
     // Cold stress
     if (tempValid && temp < appCfg.tempNightMin)
@@ -67,11 +68,16 @@ static GHEnvState evaluateDesiredState() {
     if (humValid && hum < appCfg.humidityMin)
         return GHEnvState::STRESS_DRY;
 
-    bool isDayTime = luxValid && lux > 200.0f;
     if (tempValid && 
+        tempValid &&
         temp < 20.0f &&
-        (isDawn || isDayTime))  
+        isDawn)  
         return GHEnvState::MORNING_WARMUP;
+    
+    if (tempValid &&
+        temp < 20.0f &&
+        isDay)
+        return GHEnvState::COOL;
 
     return GHEnvState::OPTIMAL;
 }
