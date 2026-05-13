@@ -69,7 +69,6 @@ static GHEnvState evaluateDesiredState() {
         return GHEnvState::STRESS_DRY;
 
     if (tempValid && 
-        tempValid &&
         temp < 20.0f &&
         isDawn)  
         return GHEnvState::MORNING_WARMUP;
@@ -133,6 +132,7 @@ const char* envStateStr(GHEnvState s) {
     switch (s) {
         case GHEnvState::NIGHT_IDLE:     return "night_idle";
         case GHEnvState::MORNING_WARMUP: return "morning_warmup";
+        case GHEnvState::COOL:           return "cool";
         case GHEnvState::OPTIMAL:        return "optimal";
         case GHEnvState::STRESS_HEAT:    return "stress_heat";
         case GHEnvState::STRESS_HUMID:   return "stress_humid";
