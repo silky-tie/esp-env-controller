@@ -85,6 +85,11 @@ struct AppConfig {
     ZoneConfig zones[CFG_MAX_ZONES];
     uint8_t    zoneCount;
 
+    // ── Flow sensor ──────────
+    bool flowEnabled;
+    uint8_t flowPin;
+    float flowPulsesPerLitre;
+
     // ── Flags ─────────────────────────────────────────────────
     bool    configured;   // false = first boot, show setup portal
 

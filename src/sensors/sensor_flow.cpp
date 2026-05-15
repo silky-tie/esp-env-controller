@@ -1,5 +1,6 @@
 #include "sensor_flow.h"
 #include "config/pins.h"
+#include "config/appConfig.h"
 
 static volatile uint32_t s_pulseCount = 0;
 
@@ -13,10 +14,16 @@ static float s_lpm = 0.0f;
 static float s_totalLitres = 0.0f;
 static float s_dailyLitres = 0.0f;
 
-void flowSetup() {
-    pinMode(PIN_FLOW_METRE, INPUT_PULLUP);
-    attachInterrupt(digitalPinToInterrupt(PIN_FLOW_METRE), flowISR, RISING);
-    Serial.println("[Flow] Meter on pin " + String(PIN_FLOW_METRE));
+// Calibration
+static float    s_pulsesPerLitre    = 450.0f;
+static bool     s_calActive         = false;
+static uint32_t s_calStartPulses    = 0;
+
+void flowSetup(uint8_t pin, float pulsesPerLitre) {
+    s_pulsesPerLitre = pulsesPerLitre;
+    pinMode(pin, INPUT_PULLUP);
+    attachInterrupt(digitalPinToInterrupt(pin), flowISR, RISING);
+    Serial.println("[Flow] Meter on pin " + String(pin));
 }
 
 void flowUpdate() {
@@ -34,9 +41,9 @@ void flowUpdate() {
 
     // Convert pulses to litres
     float pulsesPerSec = delta / (elapsedMS / 1000.0f);
-    s_lpm = pulsesPerSec / ((FLOW_PULSES_PER_LITRE) / 60.0f);
+    s_lpm = pulsesPerSec / ((s_pulsesPerLitre) / 60.0f);
 
-    float litresThisWindow = delta / FLOW_PULSES_PER_LITRE;
+    float litresThisWindow = delta / s_pulsesPerLitre;
     s_totalLitres += litresThisWindow;
     s_dailyLitres += litresThisWindow;
 
@@ -48,3 +55,41 @@ float flowGetLPM() {return s_lpm;}
 float flowGetTotalLitres() {return s_totalLitres;}
 float flowGetDailyLitres() {return s_dailyLitres;}
 void flowResetDaily() {s_dailyLitres = 0.0f;}
+bool flowIsActive() {return s_lpm > 0.05f; }
+
+// Calibration
+void flowCalStart() {
+    noInterrupts();
+    s_calStartPulses = s_pulseCount;
+    interrupts();
+    s_calActive = true;
+    Serial.println("[Flow] cal started");
+}
+
+uint32_t flowCalPulseCount() {
+    if (!s_calActive) return 0;
+    noInterrupts();
+    uint32_t p = s_pulseCount;
+    interrupts();
+    return p - s_calStartPulses;
+}
+
+float flowCalFinish(float knownLitres) {
+    uint32_t counted = flowCalPulseCount();
+    s_calActive = false;
+
+    if (knownLitres <= 0 || counted < 10) {
+        Serial.println("[Flow] Cal invalid - too few pulses or bad volume");
+        return s_pulsesPerLitre; // unchanged
+    }
+
+    float ppl = counted / knownLitres;
+    s_pulsesPerLitre = ppl;
+
+    appCfg.flowPulsesPerLitre = ppl;
+    cfgSave(appCfg);
+
+    Serial.printf("[Flow] Cal complete: %d pulses / %.2fL = %.1f PPL\n",
+                  counted, knownLitres, ppl);
+    return ppl;
+}

@@ -2,6 +2,7 @@
 #include "config/appConfig.h"
 #include "sensors/sensor_DS18B20.h"
 #include "sensors/sensor_soil.h"
+#include "sensors/sensor_flow.h"
 #include "service/reboot.h"
 #include "service/dailyStats.h"
 #include <Arduino.h>
@@ -213,6 +214,54 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
       <div class="ds18-found" id="ds18-results"></div>
     </div>
 
+    <!-- ── Flow Meter ── -->
+    <h3>Flow Meter</h3>
+    <div class="subsection">
+      <div class="subhead">
+        <span class="sublabel">&#128167; Water Flow Sensor</span>
+        <label class="tog">
+          <input type="checkbox" name="flow_en" %FLOW_EN%>
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="row2">
+        <div class="field"><label>GPIO Pin</label>
+          <input type="number" name="flow_pin" value="%FLOW_PIN%" min="0" max="39"></div>
+        <div class="field"><label>Pulses / Litre</label>
+          <input type="number" id="flow-ppl" name="flow_ppl"
+                value="%FLOW_PPL%" step="0.1" min="1" max="9999"></div>
+      </div>
+      <!-- Calibration wizard -->
+      <div style="margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--border)">
+        <div style="font-size:.72rem;font-family:var(--mono);color:var(--text-dim);
+                    text-transform:uppercase;letter-spacing:.08em;margin-bottom:.6rem">
+          Calibration
+        </div>
+        <p style="font-size:.72rem;color:var(--text-dim);margin-bottom:.75rem;line-height:1.5">
+          Hold a measuring jug under the outlet. Click Start, run a known volume,
+          then enter the amount and click Finish.
+        </p>
+        <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
+          <button type="button" class="btn btn-outline btn-sm" onclick="flowCalStart()">
+            Start Cal</button>
+          <span id="flow-cal-pulses" style="font-family:var(--mono);font-size:.78rem;
+                color:var(--text-dim)">—</span>
+          <span style="font-family:var(--mono);font-size:.72rem;color:var(--text-dim)">pulses</span>
+        </div>
+        <div style="display:flex;gap:.6rem;align-items:center;margin-top:.6rem;flex-wrap:wrap">
+          <input type="number" id="flow-cal-vol" placeholder="Litres collected"
+                step="0.05" min="0.1" max="10"
+                style="width:140px;background:var(--surface);border:1px solid var(--border);
+                        color:var(--text);padding:.4rem .6rem;border-radius:var(--r);
+                        font-family:var(--mono);font-size:.85rem">
+          <button type="button" class="btn btn-green btn-sm" onclick="flowCalFinish()">
+            Finish — Save PPL</button>
+        </div>
+        <div id="flow-cal-result" style="margin-top:.5rem;font-family:var(--mono);
+            font-size:.78rem;color:var(--green);display:none"></div>
+      </div>
+    </div>
+
     <!-- ── Zones ── -->
     <h3>Watering Zones</h3>
     %ZONE_CARDS%
@@ -307,6 +356,45 @@ function calSoil(zone, point) {
       btn.disabled = false;
     })
     .catch(() => { btn.textContent = 'Error'; btn.disabled = false; });
+}
+
+// ── Flow calibration ──────────────────────────────────────────
+let flowCalInterval = null;
+
+function flowCalStart() {
+  fetch('/settings/flow-cal-start', {method:'POST'})
+    .then(r => r.json())
+    .then(() => {
+      // Poll pulse count every second
+      flowCalInterval = setInterval(() => {
+        fetch('/settings/flow-cal-count')
+          .then(r => r.json())
+          .then(d => {
+            document.getElementById('flow-cal-pulses').textContent = d.pulses;
+          });
+      }, 1000);
+    });
+}
+
+function flowCalFinish() {
+  const vol = parseFloat(document.getElementById('flow-cal-vol').value);
+  if (isNaN(vol) || vol <= 0) {
+    alert('Enter the volume collected in litres');
+    return;
+  }
+  clearInterval(flowCalInterval);
+  fetch('/settings/flow-cal-finish', {
+    method: 'POST',
+    headers: {'Content-Type':'application/x-www-form-urlencoded'},
+    body: 'litres=' + vol
+  }).then(r => r.json()).then(d => {
+    document.getElementById('flow-ppl').value = d.ppl.toFixed(1);
+    const res = document.getElementById('flow-cal-result');
+    res.textContent = '✓ ' + d.pulses + ' pulses / ' + vol +
+                      'L = ' + d.ppl.toFixed(1) + ' PPL — saved';
+    res.style.display = 'block';
+    document.getElementById('flow-cal-pulses').textContent = '—';
+  });
 }
 
 // ── Save daily stats snapshot ─────────────────────────────────
@@ -425,6 +513,10 @@ static void handleSettingsGet(AsyncWebServerRequest* req) {
     html.replace("%EXT_EN%",    appCfg.extTempEnabled ? "checked" : "");
     html.replace("%EXT_LABEL%", String(appCfg.extTempLabel));
 
+    html.replace("%FLOW_EN%",  appCfg.flowEnabled  ? "checked" : "");
+    html.replace("%FLOW_PIN%", String(appCfg.flowPin));
+    html.replace("%FLOW_PPL%", String(appCfg.flowPulsesPerLitre, 1));
+
     char addrStr[24] = "";
     if (!ds18AddrIsEmpty(appCfg.extTempAddr))
         ds18AddrToStr(appCfg.extTempAddr, addrStr, sizeof(addrStr));
@@ -480,6 +572,12 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
     extAddr.trim();
     if (extAddr.length() == 23)   // "XX:XX:XX:XX:XX:XX:XX:XX"
         ds18StrToAddr(extAddr.c_str(), appCfg.extTempAddr);
+
+    appCfg.flowEnabled        = getBool("flow_en");
+    if (req->hasParam("flow_pin", true))
+      appCfg.flowPin = (uint8_t)req->getParam("flow_pin",true)->value().toInt();
+    if (req->hasParam("flow_ppl", true))
+      appCfg.flowPulsesPerLitre = req->getParam("flow_ppl",true)->value().toFloat();
 
     // Zones
     appCfg.zoneCount = CFG_MAX_ZONES;
@@ -545,6 +643,29 @@ static void handleDS18Scan(AsyncWebServerRequest* req) {
     req->send(200, "application/json", json);
 }
 
+// ── Flow Sensor calibration ──────────────────────────────────────────
+static void handleFlowCalStart(AsyncWebServerRequest* req) {
+    flowCalStart();
+    req->send(200, "application/json", "{\"ok\":true}");
+}
+
+static void handleFlowCalCount(AsyncWebServerRequest* req) {
+    req->send(200, "application/json",
+        "{\"pulses\":" + String(flowCalPulseCount()) + "}");
+}
+
+static void handleFlowCalFinish(AsyncWebServerRequest* req) {
+    float litres = req->hasParam("litres", true)
+                 ? req->getParam("litres", true)->value().toFloat() : 0;
+    uint32_t pulses = flowCalPulseCount();
+    float ppl = flowCalFinish(litres);
+    req->send(200, "application/json",
+        "{\"ppl\":" + String(ppl, 1) +
+        ",\"pulses\":" + String(pulses) + "}");
+}
+
+
+
 // I2C scan endpoint for debugging ------------------------------------
 static void handleI2CScan(AsyncWebServerRequest* req) {
   Wire.begin(21, 22); 
@@ -586,6 +707,9 @@ void setupSettingsHandler(AsyncWebServer& server) {
     server.on("/settings/reset",       HTTP_POST, handleFactoryReset);
     server.on("/settings/soil-cal-dry",HTTP_POST, handleSoilCalDry);
     server.on("/settings/soil-cal-wet",HTTP_POST, handleSoilCalWet);
+    server.on("/settings/flow-cal-start",  HTTP_POST, handleFlowCalStart);
+    server.on("/settings/flow-cal-count",  HTTP_GET,  handleFlowCalCount);
+    server.on("/settings/flow-cal-finish", HTTP_POST, handleFlowCalFinish);
     server.on("/settings/ds18-scan",   HTTP_GET,  handleDS18Scan);
     server.on("/settings/i2c-scan", HTTP_GET, handleI2CScan);
     server.on("/settings/save-stats", HTTP_POST, handleSaveStats);

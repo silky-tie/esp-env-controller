@@ -78,6 +78,11 @@ void cfgDefaults(AppConfig& cfg) {
 
     }
 
+    //flow sensor
+    cfg.flowEnabled         = false;
+    cfg.flowPin             = PIN_FLOW_METRE;
+    cfg.flowPulsesPerLitre  = 450.0f; 
+
     cfg.configured = false;
 }
 
@@ -147,6 +152,11 @@ void cfgLoad(AppConfig& cfg) {
         snprintf(key, sizeof(key), "z%d_ds18_adr", i); prefs.getBytes (key, cfg.zones[i].ds18Addr,  sizeof(cfg.zones[i].ds18Addr));
     }
 
+    //flow sensor
+    cfg.flowEnabled        = prefs.getBool ("flow_en",  cfg.flowEnabled);
+    cfg.flowPin            = prefs.getUChar("flow_pin", cfg.flowPin);
+    cfg.flowPulsesPerLitre = prefs.getFloat("flow_ppl", cfg.flowPulsesPerLitre);
+
     cfg.configured = prefs.getBool("configured", false);
 
     prefs.end();
@@ -207,6 +217,9 @@ void cfgSave(const AppConfig& cfg) {
         snprintf(key, sizeof(key), "z%d_ds18_adr", i); prefs.putBytes (key, cfg.zones[i].ds18Addr, sizeof(cfg.zones[i].ds18Addr));
     }
 
+    prefs.putBool ("flow_en",  cfg.flowEnabled);
+    prefs.putUChar("flow_pin", cfg.flowPin);
+    prefs.putFloat("flow_ppl", cfg.flowPulsesPerLitre);
 
     prefs.putBool("configured", cfg.configured);
 
