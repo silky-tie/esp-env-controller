@@ -18,6 +18,7 @@
 #include "service/reboot.h"
 #include "sensors/SensorRegistry.h"
 #include "sensors/sensor_BH1750.h"
+#include "sensors/sensor_flow.h"
 #include "health/healthMonitor.h"
 #include "health/greenhouseHealth.h"
 #include "service/web/sparkline.h"
@@ -162,6 +163,9 @@ static void syncTelemetry() {
                             ? soilSlots[i].value : NAN;
     }
 #endif
+t_flowLPM = flowGetLPM();
+t_flowDailyLitres = flowGetDailyLitres();
+
 sparkPush(t_airTemp, t_humidity, t_extTemp,
           t_soilMoisture, appCfg.zoneCount, t_lux, t_pressure);
 }
@@ -185,6 +189,8 @@ void setupNode() {
 #if ENABLE_SOIL
     setupSoil();
 #endif
+
+flowSetup();
 
     // ── Register static slots ─────────────────────────────────
     sensorSlotCount = 0;
@@ -289,6 +295,7 @@ static GreenhouseHealth prevHealth = GH_OK;
 void loopNode() {
     checkConnectivity();
     processSensors();
+    flowUpdate();
     syncTelemetry();
     processHealthRules();
 

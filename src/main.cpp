@@ -6,7 +6,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 const char* DEVICE_NAME   = "greenhouse-node01";
-const char* FW_VERSION    = "ESP-botanic v1.1.1";
+const char* FW_VERSION    = "ESP-botanic v1.1.2"; //adds flow metre
 const char* HARDWARE_NAME = "ESP32 WROOM";
 
 #include <Arduino.h>

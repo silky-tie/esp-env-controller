@@ -5,7 +5,7 @@
 #include "config/appConfig.h"
 #include "output/relay.h"
 
-// Burst config — make these AppConfig fields later
+// Burst config - modifiable
 uint32_t burstOnMs      = appCfg.mistBurstOnSec * 1000UL;
 uint32_t burstCooldownMs = appCfg.mistBurstCooldownMin * 60000UL;
 uint32_t maxDailyMistMs  = appCfg.mistDailyCapMin * 60000UL;

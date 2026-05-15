@@ -3,12 +3,15 @@
 #include "config/appConfig.h"
 #include "config/timings.h"
 #include "output/relay.h"
+#include "sensors/sensor_flow.h"
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <WebSerial.h>
 
 // ── Rate limiting ─────────────────────────────────────────────
 static uint32_t lastPublishMs = 0;
+static float  s_lastPublishedLPM = 0;
+static uint32_t s_lastFlowPublish = 0;
 
 bool mqttPublishDue() {
     if (!mqttClient.connected()) return false;
@@ -64,6 +67,30 @@ void mqttPublishTelemetry() {
     char buf[512];
     serializeJson(doc, buf, sizeof(buf));
     mqttClient.publish(TOPIC_TELEMETRY, buf, false);
+}
+
+void mqttPublishFlow() {
+    StaticJsonDocument<256> doc;
+    float lpm = flowGetLPM();
+    uint32_t now = millis();
+
+    bool flowActive = lpm > 0.05f; // water moving
+    bool flowChanged = abs(lpm - s_lastPublishedLPM) > 0.1f;
+    bool intervalDue = (now - s_lastFlowPublish) >= MQTT_PUBLISH_INTERVAL_MS; 
+
+    uint32_t rate = flowActive ? 10000 : MQTT_PUBLISH_INTERVAL_MS; // 10s when active, otherwise default interval
+
+    if ((flowChanged || intervalDue) && (now - s_lastFlowPublish > rate)) {
+        doc["flow_lpm"] = lpm;
+        doc["flow_daily_l"] = t_flowDailyLitres;
+        s_lastPublishedLPM = lpm;
+
+        char buf[256];
+        serializeJson(doc, buf, sizeof(buf));
+        mqttClient.publish(TOPIC_TELEMETRY, buf, false);
+
+        s_lastFlowPublish = now;
+    }
 }
 
 // ── Events ────────────────────────────────────────────────────
