@@ -238,11 +238,81 @@ static void handleDailyStats(AsyncWebServerRequest* req) {
     req->send(r);
 }
 
+static void handleConfigDump(AsyncWebServerRequest* req){
+    auto b = [](bool v)         -> String { return v ? "true" : "false"; };
+    auto ro = [](ZoneRole r)    -> const char* {
+        switch (r) {
+            case ZoneRole::WATER:   return "water";
+            case ZoneRole::MIST:    return "mist";
+            case ZoneRole::GENERIC: return "generic";
+            default:                return "unknown";
+        }
+    };
+
+    String j = "{\n";
+
+    // ── Identity ──────────────────────────────────────────────
+    j += "  \"device\":\"" + String(appCfg.hostname) + "\",\n";
+
+    // ── Connectivity ──────────────────────────────────────────
+    j += "  \"wifi_ssid\":\"" + String(appCfg.wifiSSID) + "\",\n";
+    j += "  \"mqtt_host\":\"" + String(appCfg.mqttHost) + "\",\n";
+    j += "  \"mqtt_port\":" + String(appCfg.mqttPort) + ",\n";
+    j += "  \"mqtt_enabled\":" + b(appCfg.mqttEnabled) + ",\n";
+
+    // ── Thresholds ────────────────────────────────────────────
+    j += "  \"temp_min_c\":"      + String(appCfg.minTempC, 1)          + ",\n";
+    j += "  \"temp_max_c\":"      + String(appCfg.tempMax, 1)           + ",\n";
+    j += "  \"temp_night_min_c\":" + String(appCfg.tempNightMin, 1)     + ",\n";
+    j += "  \"humidity_min\":"    + String(appCfg.humidityMin, 0)       + ",\n";
+    j += "  \"humidity_max\":"    + String(appCfg.humidityMax, 0)       + ",\n";
+    j += "  \"soil_min_pct\":"    + String(appCfg.minSoilMoisturePct,0) + ",\n";
+
+    // ── Mist timing ───────────────────────────────────────────
+    j += "  \"mist_burst_on_s\":"      + String(appCfg.mistBurstOnSec)       + ",\n";
+    j += "  \"mist_cooldown_min\":"    + String(appCfg.mistBurstCooldownMin)  + ",\n";
+    j += "  \"mist_daily_cap_min\":"   + String(appCfg.mistDailyCapMin)       + ",\n";
+
+    // ── External sensor ───────────────────────────────────────
+    j += "  \"ext_temp_enabled\":" + b(appCfg.extTempEnabled) + ",\n";
+    j += "  \"ext_temp_label\":\"" + String(appCfg.extTempLabel) + "\",\n";
+
+    // ── Display ───────────────────────────────────────────────
+    j += "  \"spark_enabled\":"   + b(appCfg.sparkEnabled) + ",\n";
+
+    // ── Zones ─────────────────────────────────────────────────
+    j += "  \"zone_count\":"      + String(appCfg.zoneCount) + ",\n";
+    j += "  \"zones\":[\n";
+    for (uint8_t i = 0; i < CFG_MAX_ZONES; i++) {
+        const ZoneConfig& z = appCfg.zones[i];
+        j += "    {\n";
+        j += "      \"id\":"            + String(i)                  + ",\n";
+        j += "      \"name\":\""        + String(z.name)             + "\",\n";
+        j += "      \"role\":\""        + String(ro(z.role))         + "\",\n";
+        j += "      \"relay_enabled\":" + b(z.relayEnabled)          + ",\n";
+        j += "      \"relay_pin\":"     + String(z.relayPin)         + ",\n";
+        j += "      \"soil_enabled\":"  + b(z.soilEnabled)           + ",\n";
+        j += "      \"soil_pin\":"      + String(z.soilPin)          + ",\n";
+        j += "      \"soil_adc_dry\":"  + String(z.soilAdcDry)       + ",\n";
+        j += "      \"soil_adc_wet\":"  + String(z.soilAdcWet)       + "\n";
+        j += "    }";
+        if (i < CFG_MAX_ZONES - 1) j += ",";
+        j += "\n";
+    }
+    j += "  ]\n";
+    j += "}";
+
+    AsyncWebServerResponse* r = req->beginResponse(200, "application/json", j);
+    r->addHeader("Cache-Control", "no-cache");
+    req->send(r);
+}
+
 void setupWebHandlers(AsyncWebServer& server) {
     server.on("/",      HTTP_GET,  handleDashboard);
     server.on("/relay", HTTP_POST, handleRelayPost);
     server.on("/spark", HTTP_GET, handleSparkJson);
     server.on("/data",  HTTP_GET,  handleDataJson);
     server.on("/stats", HTTP_GET,  handleDailyStats);
+    server.on("/config", HTTP_GET, handleConfigDump);
 }
 
