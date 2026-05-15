@@ -42,6 +42,7 @@ void cfgDefaults(AppConfig& cfg) {
     cfg.tempNightMin         = 5.0f;
     cfg.humidityMin          = 45.0f;
     cfg.humidityMax          = 80.0f;
+    cfg.mistTempLow          = 18.0f;
     cfg.mistBurstOnSec       = 20;
     cfg.mistBurstCooldownMin = 3;
     cfg.mistDailyCapMin      = 60;
@@ -119,6 +120,7 @@ void cfgLoad(AppConfig& cfg) {
     cfg.tempNightMin = prefs.getFloat("env_temp_night_min", cfg.tempNightMin);
     cfg.humidityMin = prefs.getFloat("env_humidity_min", cfg.humidityMin);
     cfg.humidityMax = prefs.getFloat("env_humidity_max", cfg.humidityMax);
+    cfg.mistTempLow = prefs.getFloat("mist_temp_low", cfg.mistTempLow);
     cfg.mistBurstOnSec = prefs.getUInt("mist_burst_sec", cfg.mistBurstOnSec);
     cfg.mistBurstCooldownMin = prefs.getUInt("mist_cooldown_min", cfg.mistBurstCooldownMin);
     cfg.mistDailyCapMin = prefs.getUInt("mist_dailycap_min", cfg.mistDailyCapMin);
@@ -183,6 +185,7 @@ void cfgSave(const AppConfig& cfg) {
     prefs.putFloat("env_temp_night_min", cfg.tempNightMin);
     prefs.putFloat("env_humidity_min", cfg.humidityMin);
     prefs.putFloat("env_humidity_max", cfg.humidityMax);
+    prefs.putFloat("mist_temp_low", cfg.mistTempLow);
     prefs.putUInt("mist_burst_sec", cfg.mistBurstOnSec);
     prefs.putUInt("mist_cooldown_min", cfg.mistBurstCooldownMin);
     prefs.putUInt("mist_dailycap_min", cfg.mistDailyCapMin);

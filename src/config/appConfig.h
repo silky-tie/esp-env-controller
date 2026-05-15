@@ -72,6 +72,7 @@ struct AppConfig {
     float  tempNightMin;
     float  humidityMin;
     float  humidityMax;
+    float mistTempLow;
     uint32_t mistBurstOnSec;
     uint32_t mistBurstCooldownMin;
     uint32_t mistDailyCapMin;

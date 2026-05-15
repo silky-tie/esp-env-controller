@@ -141,6 +141,10 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
         <div class="field"><label>Stop misting above %</label>
           <input type="number" name="hum_max" value="%HUM_MAX%" step="1"></div>
       </div>
+      <div class="row2">
+        <div class="field"><label>Mist only if above °C</label>
+          <input type="number" name="mist_temp_low" value="%MIST_LOW_TEMP%" step="1"></div>
+      </div>
     <h3>Mist Burst Timing</h3>
       <div class="row2">
         <div class="field"><label>Burst duration (sec)</label>
@@ -416,6 +420,7 @@ static void handleSettingsGet(AsyncWebServerRequest* req) {
     html.replace("%TEMP_NIGHT_MIN%", String(appCfg.tempNightMin, 1));
     html.replace("%HUM_MIN%",        String(appCfg.humidityMin, 0));
     html.replace("%HUM_MAX%",        String(appCfg.humidityMax, 0));
+    html.replace("%MIST_LOW_TEMP%",   String(appCfg.mistTempLow));
     html.replace("%MIST_ON_S%",      String(appCfg.mistBurstOnSec));
     html.replace("%MIST_CD_M%",      String(appCfg.mistBurstCooldownMin));
     html.replace("%MIST_CAP_M%",     String(appCfg.mistDailyCapMin));
@@ -458,6 +463,7 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
     appCfg.tempNightMin      = getF("temp_night_min", appCfg.tempNightMin);
     appCfg.humidityMin       = getF("hum_min",        appCfg.humidityMin);
     appCfg.humidityMax       = getF("hum_max",        appCfg.humidityMax);
+    appCfg.mistTempLow       = getF("mist_temp_low", appCfg.mistTempLow);
     appCfg.mistBurstOnSec    = (uint32_t)getF("mist_on_s", (float)appCfg.mistBurstOnSec);
     appCfg.mistBurstCooldownMin = (uint32_t)getF("mist_cd_m", (float)appCfg.mistBurstCooldownMin);
     appCfg.mistDailyCapMin   = (uint32_t)getF("mist_cap_m", (float)appCfg.mistDailyCapMin);
