@@ -355,6 +355,10 @@ function refreshData() {
         items.push(`<span class="fault-item fault-${det}">Humidity ${det}</span>`);
       }
 
+      if (d.faults.leak && d.faults.leak.active) {
+        items.push('<span class="fault-item fault-high">&#128167; Leak detected</span>');
+      }
+
       if (Array.isArray(d.faults.soil)) {
         d.faults.soil.forEach(s => {
           if (s.active) {
@@ -363,6 +367,9 @@ function refreshData() {
               : 'Soil ' + s.zone;
             const det = s.detail || '';
             items.push(`<span class="fault-item fault-${det}">${name} ${det}</span>`);
+          }
+          if (s.flow) {
+            items.push(`<span class="fault-item fault-high">Zone ${s.zone + 1} no flow</span>`);
           }
         });
       }

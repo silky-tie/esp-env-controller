@@ -148,11 +148,13 @@ static void handleDataJson(AsyncWebServerRequest* req) {
     json += "\"soil\":[";
     for (uint8_t i = 0; i < appCfg.zoneCount && i < CFG_MAX_ZONES; i++) {
         if (i) json += ",";
-        json += "{\"active\":" + String(soilFaults[i].active ? "true":"false");
+        json += "{\"active\":" + String(soilFaults[i].active ? "true":"false") + 
+            ",\"flow\":" + String(relayFlowFault(i) ? "true":"false");
         if (soilFaults[i].active && soilFaults[i].detail)
         json += ",\"detail\":\"" + String(soilFaults[i].detail) + "\"";
         json += ",\"zone\":" + String(i) + "}";
         }
+    json += ",\"leak\":{\"active\":" + String(relayLeakFault() ? "true" : "false") + "}";
     json += "]},";
 
 

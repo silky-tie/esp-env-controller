@@ -15,6 +15,8 @@ void relayLoopAll();   // replaces loopRelay() — call from loopNode()
 
 bool        relayIsOnByZone    (uint8_t zoneIdx);
 const char* relayStateStrByZone(uint8_t zoneIdx);
+bool        relayLeakFault();
+bool        relayFlowFault(uint8_t zoneIdx);
 
 // ── Zone-0 aliases — keeps legacy webpage/mqtt code unchanged ─
 inline void        setupRelay   ()                   { /* called via relaySetup(0, pin) in nodeConfig */ }

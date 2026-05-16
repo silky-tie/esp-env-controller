@@ -119,3 +119,6 @@ bool relayIsOnByZone(uint8_t zoneIdx) {
 const char* relayStateStrByZone(uint8_t zoneIdx) {
     return relayIsOnByZone(zoneIdx) ? "ON" : "OFF";
 }
+
+bool relayLeakFault()               { return leakFault; }
+bool relayFlowFault(uint8_t zoneIdx){ return zoneIdx < CFG_MAX_ZONES && s_flowFault[zoneIdx]; }
