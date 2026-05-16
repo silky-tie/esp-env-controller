@@ -279,6 +279,7 @@ void setupNode() {
     setupSettingsHandler(server);
     setupTime();
     dailyStatsInit();
+    sparkInit();
 }
 
 static GreenhouseHealth prevHealth = GH_OK;

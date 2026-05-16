@@ -4,6 +4,7 @@
 #include "sensors/sensor_soil.h"
 #include "service/reboot.h"
 #include "service/dailyStats.h"
+#include "service/web/sparkline.h"
 #include <Arduino.h>
 #include <Wire.h>
 #include <WiFi.h>
@@ -191,7 +192,7 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
               color:var(--green);display:none">&#10003; Saved</span>
       </div>
       <p style="font-size:.72rem;color:var(--text-dim);margin-top:.4rem;line-height:1.4">
-        Saves daily accumulators to NVS immediately. Use before flashing to preserve today's data.
+        Saves daily accumulators and sparklines to NVS immediately. Use before flashing to preserve volatile data.
       </p>
     </div>
 
@@ -579,6 +580,7 @@ static void handleI2CScan(AsyncWebServerRequest* req) {
 
 static void handleSaveStats(AsyncWebServerRequest* req) {
     dailyStatsSave();
+    sparkSaveToNVS();
     req->send(200, "text/plain", "saved");
 }
 
