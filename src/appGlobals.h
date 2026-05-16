@@ -121,13 +121,6 @@ extern uint8_t t_luxLevel;
 // Per-zone soil (index = zone number)
 extern float t_soilMoisture[CFG_MAX_ZONES];   // zone-0 alias kept for backwards compat
 
-// Thresholds — refs into appCfg (defined in nodeConfig.cpp)
-extern float& MIN_TEMP;
-extern float& MAX_TEMP;
-extern float& MIN_HUM;
-extern float& MAX_HUM;
-extern float& MIN_SOIL;
-
 // Debug
 extern bool debugEnabled;
 

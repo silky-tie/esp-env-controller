@@ -6,6 +6,8 @@
 #include "service/dailyStats.h"
 #include <Arduino.h>
 #include <Wire.h>
+#include <WiFi.h>
+#include <ESPAsyncWebServer.h>
 
 // ═══════════════════════════════════════════════════════════════
 //  HTML
@@ -406,6 +408,15 @@ static String buildZoneCards() {
 static void handleSettingsGet(AsyncWebServerRequest* req) {
     String html = FPSTR(SETTINGS_HTML);
 
+    // Detect if request came in via forwarded host
+    String deviceUrl = "";
+    if (req->hasHeader("X-Forwarded-Host")) {
+      deviceUrl = "https://" + String(req->getHeader("X-Forwarded-Host")->value().c_str());
+    } else {
+      deviceUrl = "http://" + WiFi.localIP().toString();
+      }
+    html.replace("%DEVICE_URL%", deviceUrl);
+
     html.replace("%MIN_TEMP%",  String(appCfg.minTempC, 1));
     html.replace("%MAX_TEMP%",  String(appCfg.maxTempC, 1));
     html.replace("%MIN_HUM%",   String(appCfg.minHumidityPct, 0));
@@ -588,7 +599,12 @@ static void handleFactoryReset(AsyncWebServerRequest* req) {
 //  REGISTER
 // ═══════════════════════════════════════════════════════════════
 void setupSettingsHandler(AsyncWebServer& server) {
-    server.on("/settings/save",        HTTP_POST, handleSettingsSave);
+    server.on("/settings/save", HTTP_ANY, [](AsyncWebServerRequest* req) {
+      if (req->method() == HTTP_POST) {
+        handleSettingsSave(req);
+      } else {
+        req->redirect("/settings");
+      }});
     server.on("/settings/reset",       HTTP_POST, handleFactoryReset);
     server.on("/settings/soil-cal-dry",HTTP_POST, handleSoilCalDry);
     server.on("/settings/soil-cal-wet",HTTP_POST, handleSoilCalWet);

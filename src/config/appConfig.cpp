@@ -117,13 +117,13 @@ void cfgLoad(AppConfig& cfg) {
 
     // Environment state handling
     cfg.tempMax = prefs.getFloat("env_temp_max", cfg.tempMax);
-    cfg.tempNightMin = prefs.getFloat("env_temp_night_min", cfg.tempNightMin);
-    cfg.humidityMin = prefs.getFloat("env_humidity_min", cfg.humidityMin);
-    cfg.humidityMax = prefs.getFloat("env_humidity_max", cfg.humidityMax);
+    cfg.tempNightMin = prefs.getFloat("env_t_night", cfg.tempNightMin);
+    cfg.humidityMin = prefs.getFloat("env_hum_min", cfg.humidityMin);
+    cfg.humidityMax = prefs.getFloat("env_hum_max", cfg.humidityMax);
     cfg.mistTempLow = prefs.getFloat("mist_temp_low", cfg.mistTempLow);
     cfg.mistBurstOnSec = prefs.getUInt("mist_burst_sec", cfg.mistBurstOnSec);
-    cfg.mistBurstCooldownMin = prefs.getUInt("mist_cooldown_min", cfg.mistBurstCooldownMin);
-    cfg.mistDailyCapMin = prefs.getUInt("mist_dailycap_min", cfg.mistDailyCapMin);
+    cfg.mistBurstCooldownMin = prefs.getUInt("mist_cd_min", cfg.mistBurstCooldownMin);
+    cfg.mistDailyCapMin = prefs.getUInt("mist_cap_min", cfg.mistDailyCapMin);
 
     // External DS18B20
     cfg.extTempEnabled = prefs.getBool("ext_en", cfg.extTempEnabled);
@@ -182,13 +182,13 @@ void cfgSave(const AppConfig& cfg) {
     prefs.putFloat("min_soil",  cfg.minSoilMoisturePct);
 
     prefs.putFloat("env_temp_max", cfg.tempMax);
-    prefs.putFloat("env_temp_night_min", cfg.tempNightMin);
-    prefs.putFloat("env_humidity_min", cfg.humidityMin);
-    prefs.putFloat("env_humidity_max", cfg.humidityMax);
+    prefs.putFloat("env_t_night", cfg.tempNightMin);
+    prefs.putFloat("env_hum_min", cfg.humidityMin);
+    prefs.putFloat("env_hum_max", cfg.humidityMax);
     prefs.putFloat("mist_temp_low", cfg.mistTempLow);
     prefs.putUInt("mist_burst_sec", cfg.mistBurstOnSec);
-    prefs.putUInt("mist_cooldown_min", cfg.mistBurstCooldownMin);
-    prefs.putUInt("mist_dailycap_min", cfg.mistDailyCapMin);
+    prefs.putUInt("mist_cd_min", cfg.mistBurstCooldownMin);
+    prefs.putUInt("mist_cap_min", cfg.mistDailyCapMin);
 
     prefs.putBool  ("ext_en",    cfg.extTempEnabled);
     prefs.putString("ext_label", cfg.extTempLabel);
