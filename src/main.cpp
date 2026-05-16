@@ -38,6 +38,8 @@ float            t_pressure       = NAN;
 float            t_lux            = NAN;
 float t_soilMoisture[CFG_MAX_ZONES] = { NAN, NAN, NAN, NAN };
 float            t_extTemp        = NAN;
+float            t_flowLPM        = 0.0f;
+float            t_flowDailyLitres = 0.0f;
 bool             debugEnabled     = false;
 
 AsyncWebServer server(80);

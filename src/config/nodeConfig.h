@@ -21,6 +21,7 @@
 #define ENABLE_RELAY    true 
 #define ENABLE_LCD      false
 #define ENABLE_BH1750   true
+#define ENABLE_FLOW     true
 
 // ── Node lifecycle ────────────────────────────────────────────
 void setupNode();   // called once from setup()

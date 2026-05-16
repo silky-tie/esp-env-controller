@@ -163,8 +163,10 @@ static void syncTelemetry() {
                             ? soilSlots[i].value : NAN;
     }
 #endif
-t_flowLPM = flowGetLPM();
-t_flowDailyLitres = flowGetDailyLitres();
+#if ENABLE_FLOW
+    t_flowLPM         = flowGetLPM();
+    t_flowDailyLitres = flowGetDailyLitres();
+#endif
 
 sparkPush(t_airTemp, t_humidity, t_extTemp,
           t_soilMoisture, appCfg.zoneCount, t_lux, t_pressure);
@@ -190,7 +192,10 @@ void setupNode() {
     setupSoil();
 #endif
 
-flowSetup();
+#if ENABLE_FLOW
+    if (appCfg.flowEnabled && appCfg.flowPin > 0)
+        flowSetup(appCfg.flowPin, appCfg.flowPulsesPerLitre);
+#endif
 
     // ── Register static slots ─────────────────────────────────
     sensorSlotCount = 0;
