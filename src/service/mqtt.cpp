@@ -3,6 +3,7 @@
 #include "config/appConfig.h"
 #include "config/timings.h"
 #include "output/relay.h"
+#include "output/wateringQueue.h"
 #include "sensors/sensor_flow.h"
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -87,7 +88,7 @@ void mqttPublishFlow() {
 
         char buf[256];
         serializeJson(doc, buf, sizeof(buf));
-        mqttClient.publish(TOPIC_TELEMETRY, buf, false);
+        mqttClient.publish(TOPIC_FLOW, buf, false);
 
         s_lastFlowPublish = now;
     }
@@ -129,10 +130,52 @@ void publishAllStates() {
     }
 }
 
-// ── Relay command handler ─────────────────────────────────────
-static void handleRelayCmd(const String& msg) {
-    if (msg == "ON")  relayOn("mqtt");
-    if (msg == "OFF") relayOff("mqtt");
+// ── Water schedule command handler ───────────────────────────
+//  Expected payload (from HA):
+//  { "zone": 0, "duration_s": 180, "check_soil": true, "source": "ha_schedule" }
+//  or to cancel:
+//  { "zone": 0, "cancel": true }
+//  or to cancel all:
+//  { "cancel_all": true }
+
+static void handleWaterCmd(const String& msg) {
+    StaticJsonDocument<128> doc;
+    DeserializationError err = deserializeJson(doc, msg);
+    if (err) {
+        WebSerial.println("[MQTT] water cmd: bad JSON");
+        return;
+    }
+
+    // Cancel all
+    if (doc["cancel_all"] | false) {
+        wateringQueueCancelAll();
+        WebSerial.println("[MQTT] water: cancel_all");
+        return;
+    }
+
+    uint8_t zone = doc["zone"] | 255;
+    if (zone >= CFG_MAX_ZONES) {
+        WebSerial.println("[MQTT] water cmd: invalid zone");
+        return;
+    }
+
+    // Cancel specific zone
+    if (doc["cancel"] | false) {
+        wateringQueueCancelZone(zone);
+        WebSerial.printf("[MQTT] water: cancel zone %d\n", zone);
+        return;
+    }
+
+    // Enqueue watering job
+    uint32_t durS     = doc["duration_s"] | 60;
+    bool     chkSoil  = doc["check_soil"] | false;
+    const char* src   = doc["source"] | "ha_schedule";
+
+    uint32_t durMs = constrain((uint32_t)durS * 1000UL, 1000UL, RELAY_MAX_ON_MS);
+
+    bool ok = wateringQueueAdd(zone, durMs, chkSoil, src);
+    WebSerial.printf("[MQTT] water: zone=%d dur=%lus soil_check=%d queued=%d\n",
+                     zone, durS, chkSoil, ok);
 }
 
 // ── Subscribe callback ────────────────────────────────────────
@@ -143,14 +186,20 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     msg.trim();
 
     if (strcmp(topic, TOPIC_CMD_RELAY) == 0) {
-        handleRelayCmd(msg);
+        // Legacy simple relay command — zone 0 only
+        if (msg == "ON")  relayOn("mqtt");
+        if (msg == "OFF") relayOff("mqtt");
+    }
+    else if (strcmp(topic, TOPIC_CMD_WATER) == 0) {
+        handleWaterCmd(msg);
     }
     // Add more topic handlers here as expanding functionality (e.g. config updates)
 }
 
 void onMqttConnected() {
     mqttClient.subscribe(TOPIC_CMD_RELAY);
-    WebSerial.println("[MQTT] Subscribed to relay cmd");
+    mqttClient.subscribe(TOPIC_CMD_WATER);
+    WebSerial.println("[MQTT] Subscribed to relay + water cmd");
 }
 
 // ── Setup ─────────────────────────────────────────────────────
