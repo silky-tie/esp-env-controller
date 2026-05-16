@@ -27,6 +27,8 @@ enum GHEventType {
     EVT_MIST_DAILY_CAP,
     EVT_FLOW_FAULT,
     EVT_FLOW_RECOVERED,
+    EVT_LEAK_FAULT,
+    EVT_LEAK_RECOVERED,
 
     // Connectivity
     EVT_WIFI_LOST,
@@ -50,6 +52,10 @@ inline const char* eventToString(GHEventType evt) {
         case EVT_RELAY_ON:              return "relay_on";
         case EVT_RELAY_OFF:             return "relay_off";
         case EVT_RELAY_SAFETY_CUTOFF:   return "relay_safety_cutoff";
+        case EVT_FLOW_FAULT:            return "flow_fault";
+        case EVT_FLOW_RECOVERED:        return "flow_recovered";
+        case EVT_LEAK_FAULT:            return "leak_detected";
+        case EVT_LEAK_RECOVERED:        return "leak_recovered";
         case EVT_WIFI_LOST:             return "wifi_lost";
         case EVT_MQTT_LOST:             return "mqtt_lost";
         default:                        return "unknown";

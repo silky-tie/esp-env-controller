@@ -8,6 +8,7 @@
 static const uint32_t FLOW_CHECK_DELAY_MS = 10000;  // wait 10s after open before checking
 static const float    FLOW_MIN_LPM        = 0.05f;
 static bool           s_flowFault[CFG_MAX_ZONES]  = {};
+static bool           leakFault = false;
 
 struct RelayInstance {
     uint8_t  pin;
@@ -45,6 +46,13 @@ void relaySetOff(uint8_t zoneIdx, const char* reason) {
     publishAllStates();
 }
 
+bool allRelaysOff() {
+    for (uint8_t i = 0; i < CFG_MAX_ZONES; i++) {
+        if (s_relays[i].on) return false;
+    }
+    return true;
+}
+
 void relayLoopAll() {
     for (uint8_t i = 0; i < CFG_MAX_ZONES; i++) {
         if (!s_relays[i].configured || !s_relays[i].on) {
@@ -69,19 +77,38 @@ void relayLoopAll() {
                 if (!flowing && !s_flowFault[i]) {
                     s_flowFault[i] = true;
                     char detail[24];
-                    snprintf(detail, sizeof(detail), "zone=%d lpm =0.00", i);
+                    snprintf(detail, sizeof(detail), "zone=%d lpm=0.00", i);
                     mqttPublishEvent(EVT_FLOW_FAULT, detail);
 
                     //close relay due to error
                     relaySetOff(i, "flow_fault");
                     Serial.printf("[Relay] Zone %d flow fault - closed\n", i);
+                    continue;
                 } else if (flowing && s_flowFault[i]) {
                     s_flowFault[i] = false;
                     mqttPublishEvent(EVT_FLOW_RECOVERED,
-                    ("zone =" + String(i)).c_str());
+                    ("zone=" + String(i)).c_str());
                 }
             }
     }
+
+    if (appCfg.flowEnabled &&
+            allRelaysOff()) {
+                float lpm = flowGetLPM();
+                bool flowing = lpm > FLOW_MIN_LPM;
+                if (flowing && !leakFault) {
+                    leakFault = true;
+                    char detail[24];
+                    snprintf(detail, sizeof(detail), "lpm=%.2f", lpm);
+                    mqttPublishEvent(EVT_LEAK_FAULT, detail);
+                    Serial.printf("[Relay] LEAK detected — %.2f LPM with all relays off\n", lpm);
+                } else if (!flowing && leakFault) {
+                    leakFault = false;
+                    mqttPublishEvent(EVT_LEAK_RECOVERED, nullptr);
+                }
+            } else {
+                leakFault = false;
+            }
 }
 
 bool relayIsOnByZone(uint8_t zoneIdx) {
