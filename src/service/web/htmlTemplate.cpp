@@ -334,6 +334,13 @@ function refreshData() {
         if (el) el.textContent = (v === null) ? '—' : v + '%';
       });
     }
+
+    if (d.humidity !== null && d.humidity !== undefined) {
+    // Update any mist zone humidity displays
+    document.querySelectorAll('[id^="mist-hum-"]').forEach(el => {
+      el.textContent = Math.round(d.humidity) + '%';
+    });
+}
     // RSSI bars
     if (d.rssi_bars !== undefined) {
       const bars = d.rssi_bars;
