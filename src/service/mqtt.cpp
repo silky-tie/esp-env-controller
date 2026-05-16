@@ -9,11 +9,31 @@
 
 // ── Rate limiting ─────────────────────────────────────────────
 static uint32_t lastPublishMs = 0;
+static uint32_t lastRelayPublishMs = 0;
 
 bool mqttPublishDue() {
     if (!mqttClient.connected()) return false;
     if (millis() - lastPublishMs >= MQTT_PUBLISH_INTERVAL_MS) {
         lastPublishMs = millis();
+        return true;
+    }
+    return false;
+}
+
+bool mqttRelayPublishDue() {
+    if (!mqttClient.connected()) return false;
+
+    // Use fast interval if any relay is on, slow background otherwise
+    bool anyOn = false;
+    for (uint8_t i = 0; i < appCfg.zoneCount; i++) {
+        if (relayIsOnByZone(i)) { anyOn = true; break; }
+    }
+
+    uint32_t interval = anyOn ? MQTT_RELAY_PUBLISH_INTERVAL_MS 
+                               : MQTT_RELAY_BACKGROUND_INTERVAL_MS;
+
+    if (millis() - lastRelayPublishMs >= interval) {
+        lastRelayPublishMs = millis();
         return true;
     }
     return false;
@@ -64,6 +84,30 @@ void mqttPublishTelemetry() {
     char buf[512];
     serializeJson(doc, buf, sizeof(buf));
     mqttClient.publish(TOPIC_TELEMETRY, buf, false);
+}
+
+void mqttPublishRelayStatus() {
+    if (!mqttRelayPublishDue()) return;
+
+    StaticJsonDocument<384> doc;
+
+    // ── Zones — only include enabled ones ─────────────────────
+    JsonArray zones = doc.createNestedArray("zones");
+    for (uint8_t i = 0; i < appCfg.zoneCount; i++) {
+        const ZoneConfig& z = appCfg.zones[i];
+        if (!z.soilEnabled && !z.relayEnabled) continue;  // skip fully unconfigured zones
+
+        JsonObject zobj = zones.createNestedObject();
+        zobj["id"]   = i;
+        zobj["name"] = z.name;
+
+        if (z.relayEnabled)
+            zobj["relay"] = relayStateStrByZone(i);
+    }
+
+    char buf[384];
+    serializeJson(doc, buf, sizeof(buf));
+    mqttClient.publish(TOPIC_STATE_RELAY, buf, true);
 }
 
 // ── Events ────────────────────────────────────────────────────

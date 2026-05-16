@@ -11,6 +11,8 @@ constexpr uint32_t SENSOR_POLL_INTERVAL_MS      = 5000;    // How often to read 
 
 // ── MQTT publishing ───────────────────────────────────
 constexpr uint32_t MQTT_PUBLISH_INTERVAL_MS     = 120000;   // 2 min telemetry publish
+constexpr uint32_t MQTT_RELAY_PUBLISH_INTERVAL_MS     = 20000;   // 20s relay state telemetry publish
+constexpr uint32_t MQTT_RELAY_BACKGROUND_INTERVAL_MS = 300000;  // 5min when all off
 
 // ── Health fault hysteresis ───────────────────────────
 constexpr uint32_t TEMP_FAULT_HYSTERESIS_MS     = 10000;   // 10s out of range → fault

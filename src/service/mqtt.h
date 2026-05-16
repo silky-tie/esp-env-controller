@@ -8,6 +8,7 @@ void setupMQTT();
 
 // Publish telemetry on interval
 void mqttPublishTelemetry();     // call from loop — rate-limited internally
+void mqttPublishRelayStatus();
 bool mqttPublishDue();
 
 // Targeted publish helpers

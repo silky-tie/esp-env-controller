@@ -42,7 +42,7 @@
         "targetType": "msg",
         "statusVal": "",
         "statusType": "auto",
-        "x": 140,
+        "x": 680,
         "y": 40,
         "wires": []
     },
@@ -62,23 +62,6 @@
         "bucket": "greenhouse",
         "x": 680,
         "y": 80,
-        "wires": []
-    },
-    {
-        "id": "155ffbd0519cfa94",
-        "type": "debug",
-        "z": "64f88491be77aab6",
-        "name": "influxIN",
-        "active": false,
-        "tosidebar": true,
-        "console": false,
-        "tostatus": false,
-        "complete": "payload",
-        "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 380,
-        "y": 40,
         "wires": []
     },
     {
@@ -115,7 +98,7 @@
         "rh": 0,
         "inputs": 0,
         "x": 140,
-        "y": 200,
+        "y": 280,
         "wires": [
             [
                 "2e522ee39d8632d7"
@@ -156,7 +139,7 @@
         "rh": 0,
         "inputs": 0,
         "x": 120,
-        "y": 160,
+        "y": 240,
         "wires": [
             [
                 "9666a9a66fe728d0"
@@ -200,6 +183,27 @@
         "wires": [
             [
                 "f9c27bb885403f1f"
+            ]
+        ]
+    },
+    {
+        "id": "4158233ed89d507f",
+        "type": "mqtt in",
+        "z": "64f88491be77aab6",
+        "name": "GH - relay",
+        "topic": "home/greenhouse/state/relay",
+        "qos": "2",
+        "datatype": "json",
+        "broker": "3f8d107773e1a1e1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 100,
+        "y": 140,
+        "wires": [
+            [
+                "20f533cf2613f229"
             ]
         ]
     },
@@ -250,7 +254,7 @@
         "rejectUnauthorized": true
     },
     {
-        "id": "31dd9fc52957ec4e",
+        "id": "ed7a10f88cff49d8",
         "type": "global-config",
         "env": [],
         "modules": {

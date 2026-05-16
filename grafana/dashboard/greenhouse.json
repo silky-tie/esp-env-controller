@@ -19,7 +19,7 @@
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
-  "id": 7,
+  "id": 0,
   "links": [],
   "panels": [
     {
@@ -1437,9 +1437,9 @@
             "axisSoftMax": 100,
             "axisSoftMin": 0,
             "barAlignment": 0,
-            "barWidthFactor": 0.6,
-            "drawStyle": "line",
-            "fillOpacity": 15,
+            "barWidthFactor": 1,
+            "drawStyle": "bars",
+            "fillOpacity": 17,
             "gradientMode": "none",
             "hideFrom": {
               "legend": false,
@@ -2347,5 +2347,5 @@
   "timezone": "browser",
   "title": "ESP-Botanic — Greenhouse",
   "uid": "espbotanic-v1",
-  "version": 90
+  "version": 91
 }
