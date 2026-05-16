@@ -30,6 +30,12 @@ enum GHEventType {
     EVT_LEAK_FAULT,
     EVT_LEAK_RECOVERED,
 
+    // Scheduled watering
+    EVT_WATERING_START,
+    EVT_WATERING_COMPLETE,
+    EVT_WATERING_ABORTED,
+    EVT_WATERING_SKIPPED,    // soil check passed — no water needed
+
     // Connectivity
     EVT_WIFI_LOST,
     EVT_MQTT_LOST,
@@ -56,6 +62,10 @@ inline const char* eventToString(GHEventType evt) {
         case EVT_FLOW_RECOVERED:        return "flow_recovered";
         case EVT_LEAK_FAULT:            return "leak_detected";
         case EVT_LEAK_RECOVERED:        return "leak_recovered";
+        case EVT_WATERING_START:        return "watering_start";
+        case EVT_WATERING_COMPLETE:     return "watering_complete";
+        case EVT_WATERING_ABORTED:      return "watering_aborted";
+        case EVT_WATERING_SKIPPED:      return "watering_skipped";
         case EVT_WIFI_LOST:             return "wifi_lost";
         case EVT_MQTT_LOST:             return "mqtt_lost";
         default:                        return "unknown";
