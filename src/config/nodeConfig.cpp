@@ -25,6 +25,7 @@
 #include "service/dailyStats.h"
 #include "health/envController.h"
 #include "output/mistController.h"
+#include "output/wateringQueue.h"
 #include <esp_system.h>
 
 #if ENABLE_BME280
@@ -293,6 +294,7 @@ void setupNode() {
     setupSettingsHandler(server);
     setupTime();
     dailyStatsInit();
+    wateringQueueInit();
 }
 
 static GreenhouseHealth prevHealth = GH_OK;
@@ -312,6 +314,7 @@ void loopNode() {
 
     envControllerUpdate();
     mistControllerUpdate();
+    wateringQueueUpdate();
 
     #if ENABLE_RELAY
         relayLoopAll();

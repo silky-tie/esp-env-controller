@@ -5,6 +5,7 @@
 #include "service/mqtt.h"
 #include "service/events.h"
 #include "sensors/sensor_flow.h"
+#include "config/timings.h"
 #include <Arduino.h>
 #include <string.h>
 
