@@ -25,6 +25,8 @@ enum GHEventType {
     EVT_MIST_BURST_START,
     EVT_MIST_BURST_END,
     EVT_MIST_DAILY_CAP,
+    EVT_FLOW_FAULT,
+    EVT_FLOW_RECOVERED,
 
     // Connectivity
     EVT_WIFI_LOST,

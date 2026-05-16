@@ -2,7 +2,12 @@
 #include "config/timings.h"
 #include "service/mqtt.h"
 #include "service/events.h"
+#include "sensors/sensor_flow.h"
 #include <Arduino.h>
+
+static const uint32_t FLOW_CHECK_DELAY_MS = 10000;  // wait 10s after open before checking
+static const float    FLOW_MIN_LPM        = 0.05f;
+static bool           s_flowFault[CFG_MAX_ZONES]  = {};
 
 struct RelayInstance {
     uint8_t  pin;
@@ -42,12 +47,40 @@ void relaySetOff(uint8_t zoneIdx, const char* reason) {
 
 void relayLoopAll() {
     for (uint8_t i = 0; i < CFG_MAX_ZONES; i++) {
-        if (!s_relays[i].configured || !s_relays[i].on) continue;
+        if (!s_relays[i].configured || !s_relays[i].on) {
+            if (s_flowFault[i]) {
+                s_flowFault[i] = false;
+                mqttPublishEvent(EVT_FLOW_RECOVERED,
+                    ("zone=" + String(i)).c_str());
+            }
+            continue;
+        }
+
         if (millis() - s_relays[i].onAt >= RELAY_MAX_ON_MS) {
             Serial.printf("[Relay] Zone %d safety cutoff\n", i);
             relaySetOff(i, "safety_cutoff");
             mqttPublishEvent(EVT_RELAY_SAFETY_CUTOFF, nullptr);
         }
+
+        if (appCfg.flowEnabled &&
+            millis() - s_relays[i].onAt >= FLOW_CHECK_DELAY_MS) {
+                bool flowing = flowGetLPM() > FLOW_MIN_LPM;
+
+                if (!flowing && !s_flowFault[i]) {
+                    s_flowFault[i] = true;
+                    char detail[24];
+                    snprintf(detail, sizeof(detail), "zone=%d lpm =0.00", i);
+                    mqttPublishEvent(EVT_FLOW_FAULT, detail);
+
+                    //close relay due to error
+                    relaySetOff(i, "flow_fault");
+                    Serial.printf("[Relay] Zone %d flow fault - closed\n", i);
+                } else if (flowing && s_flowFault[i]) {
+                    s_flowFault[i] = false;
+                    mqttPublishEvent(EVT_FLOW_RECOVERED,
+                    ("zone =" + String(i)).c_str());
+                }
+            }
     }
 }
 
