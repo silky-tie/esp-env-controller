@@ -69,12 +69,12 @@ static GHEnvState evaluateDesiredState() {
         return GHEnvState::STRESS_DRY;
 
     if (tempValid && 
-        temp < 20.0f &&
+        temp < appCfg.mistTempLow &&
         isDawn)  
         return GHEnvState::MORNING_WARMUP;
     
     if (tempValid &&
-        temp < 20.0f &&
+        temp < appCfg.mistTempLow &&
         isDay)
         return GHEnvState::COOL;
 

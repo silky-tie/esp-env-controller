@@ -34,10 +34,29 @@ static String buildRelayZones() {
         String      zi    = String(i);
         String      name  = strlen(appCfg.zones[i].name) ? appCfg.zones[i].name : ("Zone " + String(i+1));
         // Soil reading for this zone
-        String soilVal = "—";
-        if (appCfg.zones[i].soilEnabled) {
-            soilVal = isnan(t_soilMoisture[i]) ? "—" : (String((int)t_soilMoisture[i]) + "%");
+
+        String soilCol = "";
+        if (appCfg.zones[i].role ==ZoneRole::WATER && appCfg.zones[i].soilEnabled) {
+            String soilVal = isnan(t_soilMoisture[i]) ? "-" : (String((int)t_soilMoisture[i]) + "%");
+            soilCol = "<div style='font-family:var(--mono);font-size:.85rem;color:var(--text-dim);"
+              "flex:1;text-align:center'>"
+              "<span style='font-size:.65rem;display:block;text-transform:uppercase;"
+              "letter-spacing:.08em;margin-bottom:.2rem'>Soil</span>"
+              "<span id='soil-z" + zi + "' style='color:var(--text)'>" + soilVal + "</span>"
+              "</div>";
+        } else if (appCfg.zones[i].role == ZoneRole::MIST) {
+            String humVal = isnan(t_humidity) ? "—" : (String((int)t_humidity) + "%");
+            soilCol = "<div style='font-family:var(--mono);font-size:.85rem;color:var(--text-dim);"
+              "flex:1;text-align:center'>"
+              "<span style='font-size:.65rem;display:block;text-transform:uppercase;"
+              "letter-spacing:.08em;margin-bottom:.2rem'>Humidity</span>"
+              "<span id='mist-hum-" + zi + "' style='color:var(--text)'>" + humVal + "</span>"
+              "</div>";
+        } else {
+            // GENERIC or water zone with no soil sensor — empty spacer keeps layout aligned
+            soilCol = "<div style='flex:1'></div>";
         }
+
         html += "<div style='display:flex;align-items:center;justify-content:space-between;"
                 "padding:.6rem 0;border-bottom:1px solid var(--border);gap:1rem'>"
                 "<div style='min-width:120px'>"
@@ -45,12 +64,7 @@ static String buildRelayZones() {
                 "text-transform:uppercase;letter-spacing:.08em'>" + name + "</div>"
                 "<div class='relay-status relay-" + state + "' id='relay-" + zi + "'>" + state + "</div>"
                 "</div>"
-                "<div style='font-family:var(--mono);font-size:.85rem;color:var(--text-dim);"
-                "flex:1;text-align:center'>"
-                "<span style='font-size:.65rem;display:block;text-transform:uppercase;"
-                "letter-spacing:.08em;margin-bottom:.2rem'>Soil</span>"
-                "<span id='soil-z" + zi + "' style='color:var(--text)'>" + soilVal + "</span>"
-                "</div>"
+                + soilCol +
                 "<div style='display:flex;gap:.5rem'>"
                 "<button class='btn btn-on' onclick=\"setRelay(" + zi + ",'ON')\">ON</button>"
                 "<button class='btn btn-off' onclick=\"setRelay(" + zi + ",'OFF')\">OFF</button>"

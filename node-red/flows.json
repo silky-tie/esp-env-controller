@@ -1,0 +1,264 @@
+[
+    {
+        "id": "64f88491be77aab6",
+        "type": "tab",
+        "label": "greenhouse-node01",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "7f8a9d5202485fac",
+        "type": "mqtt in",
+        "z": "64f88491be77aab6",
+        "name": "GH - telemetry",
+        "topic": "home/greenhouse/telemetry",
+        "qos": "2",
+        "datatype": "json",
+        "broker": "3f8d107773e1a1e1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 120,
+        "y": 80,
+        "wires": [
+            [
+                "20f533cf2613f229",
+                "b650cb7a8bea7c46"
+            ]
+        ]
+    },
+    {
+        "id": "9b06e132d476c1d9",
+        "type": "debug",
+        "z": "64f88491be77aab6",
+        "name": "MQTT out",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 680,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "f9c27bb885403f1f",
+        "type": "influxdb out",
+        "z": "64f88491be77aab6",
+        "influxdb": "b81cf8ef646a4e3d",
+        "name": "influx in",
+        "measurement": "",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "s",
+        "retentionPolicyV18Flux": "",
+        "org": "morrihub",
+        "bucket": "greenhouse",
+        "x": 680,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "20f533cf2613f229",
+        "type": "function",
+        "z": "64f88491be77aab6",
+        "name": "manage tags - gh",
+        "func": "// ===== CONFIG =====\nconst MEASUREMENT = \"greenhouse\";\nconst NODE        = \"greenhouse-node01\";\nconst DEVICE      = \"ESP32\";\nconst LOCATION    = \"greenhouse\";\n// ==================\n\nconst d = msg.payload;  // already parsed JSON if you have a JSON node upstream\n                         // if not, add: const d = JSON.parse(msg.payload);\n\n// ── Tags (constant metadata) ──────────────────────────────────\nconst tags = {\n    node:     NODE,\n    device:   DEVICE,\n    location: LOCATION\n};\n\n// ── Fields (numeric sensor values only) ──────────────────────\nconst fields = {};\n\nif (d.air_temp !== null && d.air_temp !== undefined) fields.air_temp  = Number(d.air_temp);\nif (d.humidity !== null && d.humidity !== undefined) fields.humidity  = Number(d.humidity);\nif (d.light_lux !== null && d.light_lux !== undefined) fields.light_lux = Number(d.light_lux);\nif (d.temp_diff !== null && d.temp_diff !== undefined) fields.temp_diff = Number(d.temp_diff);\n\n// ── Zone fields — flatten into measurement ───────────────────\n// soil_zone_0, relay_zone_0 etc. — keeps everything in one measurement\n// which makes Grafana queries simple (one FROM, filter by zone tag)\nif (Array.isArray(d.zones)) {\n    d.zones.forEach(z => {\n        const zi = z.id;\n\n        if (z.soil  !== null && z.soil  !== undefined) \n            fields[`soil_zone_${zi}`]  = Number(z.soil);\n\n        if (z.relay !== null && z.relay !== undefined)\n            fields[`relay_zone_${zi}`] = z.relay === \"ON\" ? 1 : 0;\n    });\n}\n\n// ── Drop message if no fields survived ───────────────────────\nif (Object.keys(fields).length === 0) return null;\n\nmsg.payload = [fields, tags];\nmsg.measurement = MEASUREMENT;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 80,
+        "wires": [
+            [
+                "f9c27bb885403f1f"
+            ]
+        ]
+    },
+    {
+        "id": "67cbfb61f164d3fe",
+        "type": "mqtt in",
+        "z": "64f88491be77aab6",
+        "name": "GH - env",
+        "topic": "home/greenhouse/events",
+        "qos": "0",
+        "datatype": "utf8",
+        "broker": "3f8d107773e1a1e1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 280,
+        "wires": [
+            [
+                "2e522ee39d8632d7"
+            ]
+        ]
+    },
+    {
+        "id": "b650cb7a8bea7c46",
+        "type": "function",
+        "z": "64f88491be77aab6",
+        "name": "manage tags - out",
+        "func": "// ===== CONFIG =====\nconst MEASUREMENT = \"greenhouse\";\nconst NODE        = \"greenhouse-node01\";\nconst DEVICE      = \"ESP32\";\nconst LOCATION    = \"outside\";\n// ==================\n\nconst d = msg.payload;  // already parsed JSON if you have a JSON node upstream\n                         // if not, add: const d = JSON.parse(msg.payload);\n\n// ── Tags (constant metadata) ──────────────────────────────────\nconst tags = {\n    node:     NODE,\n    device:   DEVICE,\n    location: LOCATION\n};\n\n// ── Fields (numeric sensor values only) ──────────────────────\nconst fields = {};\nif (d.ext_temp !== null && d.ext_temp !== undefined) fields.ext_temp  = Number(d.ext_temp);\nif (d.pressure !== null && d.pressure !== undefined) fields.pressure  = Number(d.pressure);\n\n// ── Drop message if no fields survived ───────────────────────\nif (Object.keys(fields).length === 0) return null;\n\nmsg.payload = [fields, tags];\nmsg.measurement = MEASUREMENT;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 120,
+        "wires": [
+            [
+                "f9c27bb885403f1f"
+            ]
+        ]
+    },
+    {
+        "id": "269db49cd526fae1",
+        "type": "mqtt in",
+        "z": "64f88491be77aab6",
+        "name": "GH - dailyStats",
+        "topic": "home/greenhouse/daily",
+        "qos": "2",
+        "datatype": "json",
+        "broker": "3f8d107773e1a1e1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 120,
+        "y": 240,
+        "wires": [
+            [
+                "9666a9a66fe728d0"
+            ]
+        ]
+    },
+    {
+        "id": "9666a9a66fe728d0",
+        "type": "function",
+        "z": "64f88491be77aab6",
+        "name": "manage tags",
+        "func": "// ===== CONFIG =====\nconst MEASUREMENT = \"greenhouse_dailyStats\";\nconst NODE        = \"greenhouse-node01\";\nconst DEVICE      = \"ESP32\";\nconst LOCATION    = \"greenhouse\";\n// ==================\n\nconst d = msg.payload;  // already parsed JSON if you have a JSON node upstream\n                         // if not, add: const d = JSON.parse(msg.payload);\n\n// ── Tags (constant metadata) ──────────────────────────────────\nconst tags = {\n    node:     NODE,\n    device:   DEVICE,\n    location: LOCATION,\n    valid:    d.valid ? \"true\" : \"false\"\n};\n\n// ── Fields (summary stats) ──────────────────────\nconst fields = {};\n\nif (d.avg_day_temp != null) fields.avg_day_temp = d.avg_day_temp;\nif (d.avg_night_temp != null) fields.avg_night_temp = d.avg_night_temp;\nif (d.max_temp != null) fields.max_temp = d.max_temp;\nif (d.min_temp != null) fields.min_temp = d.min_temp;\n\nif (d.avg_ext_day_temp != null) fields.avg_ext_day_temp = d.avg_ext_day_temp;\nif (d.avg_ext_night_temp != null) fields.avg_ext_night_temp = d.avg_ext_night_temp;\nif (d.max_ext_temp != null) fields.max_ext_temp = d.max_ext_temp;\nif (d.min_ext_temp != null) fields.min_ext_temp = d.min_ext_temp;\n\n\nif (d.avg_humidity != null) fields.avg_humidity = d.avg_humidity;\nif (d.daylight_hrs != null) fields.daylight_hrs = d.daylight_hrs;\nif (d.sunlight_hrs != null) fields.sunlight_hrs = d.sunlight_hrs;\nif (d.water_litres != null) fields.water_litres = d.water_litres;\nfields.sample_count = Number(d.samples) || 0;\n\n\n// ── Drop message if no fields survived ───────────────────────\nif (Object.keys(fields).length === 0) return null;\n\nmsg.payload = [fields, tags];\nmsg.measurement = MEASUREMENT;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 160,
+        "wires": [
+            [
+                "f9c27bb885403f1f"
+            ]
+        ]
+    },
+    {
+        "id": "2e522ee39d8632d7",
+        "type": "function",
+        "z": "64f88491be77aab6",
+        "name": "manage tags",
+        "func": "// ===== CONFIG =====\nconst MEASUREMENT = \"greenhouse_event\";\nconst NODE        = \"greenhouse-node01\";\nconst DEVICE      = \"ESP32\";\nconst LOCATION    = \"greenhouse\";\n// ==================\n\nconst d = (typeof msg.payload === 'string') ? JSON.parse(msg.payload) : msg.payload;\n\n// ── Tags (constant metadata) ──────────────────────────────────\nconst tags = {\n    node:     NODE,\n    device:   DEVICE,\n    location: LOCATION,\n    event:    String(d.event   || \"unknown\"),\n    detail:   String(d.detail  || \"\")\n};\n\n// ── Fields (summary stats) ──────────────────────\nconst fields = {\n    value: 1,\n    time_ms: Number(d.time_ms || 0)\n};\n\n\n// ── Emit ───────────────────────\n\nmsg.measurement = MEASUREMENT;\nmsg.payload = [fields, tags];\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 200,
+        "wires": [
+            [
+                "f9c27bb885403f1f"
+            ]
+        ]
+    },
+    {
+        "id": "4158233ed89d507f",
+        "type": "mqtt in",
+        "z": "64f88491be77aab6",
+        "name": "GH - relay",
+        "topic": "home/greenhouse/state/relay",
+        "qos": "2",
+        "datatype": "json",
+        "broker": "3f8d107773e1a1e1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 100,
+        "y": 140,
+        "wires": [
+            [
+                "20f533cf2613f229"
+            ]
+        ]
+    },
+    {
+        "id": "3f8d107773e1a1e1",
+        "type": "mqtt-broker",
+        "name": "PXE MQTT",
+        "broker": "192.168.1.67",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "b81cf8ef646a4e3d",
+        "type": "influxdb",
+        "hostname": "127.0.0.1",
+        "port": 8086,
+        "protocol": "http",
+        "database": "database",
+        "name": "influxdb.home",
+        "usetls": false,
+        "tls": "",
+        "influxdbVersion": "2.0",
+        "url": "http://192.168.1.199:8086",
+        "timeout": 10,
+        "rejectUnauthorized": true
+    },
+    {
+        "id": "ed7a10f88cff49d8",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-influxdb": "0.7.0"
+        }
+    }
+]

@@ -23,6 +23,25 @@ bool mqttPublishDue() {
     return false;
 }
 
+bool mqttRelayPublishDue() {
+    if (!mqttClient.connected()) return false;
+
+    // Use fast interval if any relay is on, slow background otherwise
+    bool anyOn = false;
+    for (uint8_t i = 0; i < appCfg.zoneCount; i++) {
+        if (relayIsOnByZone(i)) { anyOn = true; break; }
+    }
+
+    uint32_t interval = anyOn ? MQTT_RELAY_PUBLISH_INTERVAL_MS 
+                               : MQTT_RELAY_BACKGROUND_INTERVAL_MS;
+
+    if (millis() - lastRelayPublishMs >= interval) {
+        lastRelayPublishMs = millis();
+        return true;
+    }
+    return false;
+}
+
 // ── Telemetry ─────────────────────────────────────────────────
 void mqttPublishTelemetry() {
     if (!mqttPublishDue()) return;

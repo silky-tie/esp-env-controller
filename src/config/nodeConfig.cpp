@@ -136,10 +136,7 @@ static const char* getRelayStr()  { return relayStateStr(); }
 #endif
 
 StateDescriptor states[] = {
-    { "health", TOPIC_STATE_HEALTH, getHealthStr },
-#if ENABLE_RELAY
-    { "relay",  TOPIC_STATE_RELAY,  getRelayStr  },
-#endif
+    { "health", TOPIC_STATE_HEALTH, getHealthStr }
 };
 size_t statesCount = sizeof(states) / sizeof(states[0]);
 
@@ -327,6 +324,8 @@ void loopNode() {
     #endif
 
     mqttPublishTelemetry();
+    mqttPublishRelayStatus();
+    
 
     dailyStatsLoop();
 
