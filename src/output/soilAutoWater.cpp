@@ -19,6 +19,8 @@ struct ZoneAutoWater {
     AWState  state;
     uint32_t soakStartedAt;   // millis() when soak window began
     uint32_t lastJobAt;       // millis() when last job was submitted
+    uint8_t  autoCount;         //triggers current window
+    uint32_t windowStartedAt;   // current windo began
 };
 
 static ZoneAutoWater s_zones[CFG_MAX_ZONES] = {};
@@ -66,6 +68,27 @@ void soilAutoWaterUpdate() {
         case AWState::IDLE:
             if (!conditionsMetForZone(i)) break;
             if (!soilIsDry(i)) break;
+
+                // ── Rolling window count cap ──────────────────────────
+        {
+            uint32_t windowMs = (uint32_t)appCfg.autoWaterMaxPeriodHours * 3600000UL;
+            if (now - aw.windowStartedAt >= windowMs) {
+                // Window expired — reset count
+                aw.autoCount       = 0;
+                aw.windowStartedAt = now;
+            }
+            if (aw.autoCount >= appCfg.autoWaterMaxCount) {
+                // Cap reached — log once per window, don't spam
+                if (aw.autoCount == appCfg.autoWaterMaxCount) {
+                    Serial.printf("[AW] Zone %d: auto cap reached (%d/%d in window)\n",
+                                i, aw.autoCount, appCfg.autoWaterMaxCount);
+                    mqttPublishEvent(EVT_WATERING_CAPPED, 
+                                    ("zone=" + String(i)).c_str());
+                    aw.autoCount++;   // increment past cap so we only log once
+                }
+                break;
+            }
+        }
 
             // Conditions met and soil dry — submit job
             {

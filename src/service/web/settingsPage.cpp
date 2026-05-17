@@ -151,6 +151,17 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
       </div>
       <div class="field" style="max-width:160px"><label>Daily cap (min)</label>
         <input type="number" name="mist_cap_m" value="%MIST_CAP_M%" min="10" max="240"></div>
+    
+    <h3>Auto-Water Safety Cap</h3>
+      <div class="row2">
+        <div class="field"><label>Max auto triggers</label>
+        <input type="number" name="aw_max_count" value="%AW_MAX_COUNT%" min="1" max="6"></div>
+        <div class="field"><label>Per (hours)</label>
+        <input type="number" name="aw_max_period" value="%AW_MAX_PERIOD%" min="1" max="24"></div>
+        </div>
+      <p style="font-size:.72rem;color:var(--text-dim);margin-top:.4rem;line-height:1.4">
+      Limits automatic soil-triggered watering. Manual triggers from web or LCD are never counted.
+      </p>
 
     <h3>MQTT</h3>
     <div class="field"><label>Broker IP</label>
@@ -532,6 +543,9 @@ static void handleSettingsGet(AsyncWebServerRequest* req) {
     html.replace("%MIST_CD_M%",      String(appCfg.mistBurstCooldownMin));
     html.replace("%MIST_CAP_M%",     String(appCfg.mistDailyCapMin));
 
+    html.replace("%AW_MAX_COUNT%",  String(appCfg.autoWaterMaxCount));
+    html.replace("%AW_MAX_PERIOD%", String(appCfg.autoWaterMaxPeriodHours));
+
     html.replace("%SPARK_EN%", appCfg.sparkEnabled ? "checked" : "");
 
     html.replace("%EXT_EN%",    appCfg.extTempEnabled ? "checked" : "");
@@ -577,6 +591,9 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
     appCfg.mistBurstOnSec    = (uint32_t)getF("mist_on_s", (float)appCfg.mistBurstOnSec);
     appCfg.mistBurstCooldownMin = (uint32_t)getF("mist_cd_m", (float)appCfg.mistBurstCooldownMin);
     appCfg.mistDailyCapMin   = (uint32_t)getF("mist_cap_m", (float)appCfg.mistDailyCapMin);
+
+    appCfg.autoWaterMaxCount       = (uint8_t)getF("aw_max_count",  appCfg.autoWaterMaxCount);
+    appCfg.autoWaterMaxPeriodHours = (uint8_t)getF("aw_max_period", appCfg.autoWaterMaxPeriodHours);
 
     if (req->hasParam("mqtt_host", true))
         strlcpy(appCfg.mqttHost, req->getParam("mqtt_host",true)->value().c_str(), sizeof(appCfg.mqttHost));

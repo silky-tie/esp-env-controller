@@ -35,6 +35,7 @@ enum GHEventType {
     EVT_WATERING_COMPLETE,
     EVT_WATERING_ABORTED,
     EVT_WATERING_SKIPPED,    // soil check passed — no water needed
+    EVT_WATERING_CAPPED,
 
     // Connectivity
     EVT_WIFI_LOST,
@@ -66,6 +67,7 @@ inline const char* eventToString(GHEventType evt) {
         case EVT_WATERING_COMPLETE:     return "watering_complete";
         case EVT_WATERING_ABORTED:      return "watering_aborted";
         case EVT_WATERING_SKIPPED:      return "watering_skipped";
+        case EVT_WATERING_CAPPED:       return "watering_capped";
         case EVT_WIFI_LOST:             return "wifi_lost";
         case EVT_MQTT_LOST:             return "mqtt_lost";
         default:                        return "unknown";

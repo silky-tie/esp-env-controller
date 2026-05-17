@@ -91,6 +91,11 @@ struct AppConfig {
     ZoneConfig zones[CFG_MAX_ZONES];
     uint8_t    zoneCount;
 
+    // ── Auto-water safety cap ─────────────────────────────────────
+    uint8_t  autoWaterMaxCount;       // max auto triggers per period
+    uint8_t  autoWaterMaxPeriodHours; // rolling window length
+
+
     // ── Flow sensor ──────────
     bool flowEnabled;
     uint8_t flowPin;

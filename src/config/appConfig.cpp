@@ -88,6 +88,10 @@ void cfgDefaults(AppConfig& cfg) {
 
     }
 
+    // autowater defaults
+    cfg.autoWaterMaxCount       = 3;
+    cfg.autoWaterMaxPeriodHours = 6;
+
     //flow sensor
     cfg.flowEnabled         = false;
     cfg.flowPin             = PIN_FLOW_METRE;
@@ -172,6 +176,10 @@ void cfgLoad(AppConfig& cfg) {
     cfg.flowPin            = prefs.getUChar("flow_pin", cfg.flowPin);
     cfg.flowPulsesPerLitre = prefs.getFloat("flow_ppl", cfg.flowPulsesPerLitre);
 
+    //autowater
+    cfg.autoWaterMaxCount       = prefs.getUChar("aw_max_count",  cfg.autoWaterMaxCount);
+    cfg.autoWaterMaxPeriodHours = prefs.getUChar("aw_max_period", cfg.autoWaterMaxPeriodHours);
+
     cfg.configured = prefs.getBool("configured", false);
 
     prefs.end();
@@ -240,6 +248,9 @@ void cfgSave(const AppConfig& cfg) {
     prefs.putBool ("flow_en",  cfg.flowEnabled);
     prefs.putUChar("flow_pin", cfg.flowPin);
     prefs.putFloat("flow_ppl", cfg.flowPulsesPerLitre);
+
+    prefs.putUChar("aw_max_count",  cfg.autoWaterMaxCount);
+    prefs.putUChar("aw_max_period", cfg.autoWaterMaxPeriodHours);
 
     prefs.putBool("configured", cfg.configured);
 
