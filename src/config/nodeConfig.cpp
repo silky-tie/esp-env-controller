@@ -323,9 +323,7 @@ void loopNode() {
         loopLCD();
     #endif
 
-    mqttPublishTelemetry();
-    mqttPublishRelayStatus();
-    
+    mqttPublishTelemetry();    
 
     dailyStatsLoop();
 

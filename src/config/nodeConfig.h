@@ -19,7 +19,7 @@
 #define ENABLE_DS18     true  
 #define ENABLE_SOIL     true  
 #define ENABLE_RELAY    true 
-#define ENABLE_LCD      false
+#define ENABLE_LCD      true
 #define ENABLE_BH1750   true
 #define ENABLE_FLOW     true
 

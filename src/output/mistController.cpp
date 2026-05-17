@@ -23,11 +23,6 @@ void mistControllerUpdate() {
     GHEnvState state = envGetState();
     uint32_t   now   = millis();
 
-    // Read config live so settings changes take effect without reboot
-    uint32_t burstOnMs       = appCfg.mistBurstOnSec * 1000UL;
-    uint32_t burstCooldownMs = appCfg.mistBurstCooldownMin * 60000UL;
-    uint32_t maxDailyMistMs  = appCfg.mistDailyCapMin * 60000UL;
-
     // ── Interlock: never mist while scheduled watering is running ──
     if (wateringQueueIsActive()) {
         if (s_burstActive) {

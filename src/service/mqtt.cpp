@@ -14,6 +14,8 @@ static uint32_t lastPublishMs = 0;
 static float  s_lastPublishedLPM = 0;
 static uint32_t s_lastFlowPublish = 0;
 
+static uint32_t lastRelayPublishMs = 0;
+
 bool mqttPublishDue() {
     if (!mqttClient.connected()) return false;
     if (millis() - lastPublishMs >= MQTT_PUBLISH_INTERVAL_MS) {

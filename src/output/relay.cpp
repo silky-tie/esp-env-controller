@@ -5,6 +5,10 @@
 #include "sensors/sensor_flow.h"
 #include <Arduino.h>
 
+#if ENABLE_LCD
+    #include "output/lcd.h"
+#endif
+
 static const uint32_t FLOW_CHECK_DELAY_MS = 10000;  // wait 10s after open before checking
 static const float    FLOW_MIN_LPM        = 0.05f;
 static bool           s_flowFault[CFG_MAX_ZONES]  = {};
@@ -35,6 +39,10 @@ void relaySetOn(uint8_t zoneIdx, const char* reason) {
     s_relays[zoneIdx].onAt = millis();
     mqttPublishEvent(EVT_RELAY_ON, reason);
     publishAllStates();
+
+    #if ENABLE_LCD
+        lcdNotifyWateringStart(zoneIdx);
+    #endif
 }
 
 void relaySetOff(uint8_t zoneIdx, const char* reason) {
@@ -44,6 +52,10 @@ void relaySetOff(uint8_t zoneIdx, const char* reason) {
     s_relays[zoneIdx].on = false;
     mqttPublishEvent(EVT_RELAY_OFF, reason);
     publishAllStates();
+
+    #if ENABLE_LCD
+        lcdNotifyWateringEnd(zoneIdx);
+    #endif
 }
 
 bool allRelaysOff() {
