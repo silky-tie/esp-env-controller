@@ -477,7 +477,31 @@ static String buildZoneCards() {
         html += "<p style='font-size:.72rem;color:var(--text-dim);margin-top:.6rem;line-height:1.4'>"
                 "Hold sensor in dry air &rarr; Mark Dry. Submerge in water &rarr; Mark Wet.</p>";
         html += "</div>"; // calibration
-        html += "</div>"; // subsection soil
+        // ── Auto-water subsection (WATER zones only) ──────────
+        if (z.role == ZoneRole::WATER) {
+            html += "<div class='subsection'>";
+            html += "<div class='subhead'><span class='sublabel'>&#128167; Auto-Water</span>"
+                    "<label class='tog'><input type='checkbox' name='z" + zi + "_aw_en' " +
+                    String(z.autoWaterEnabled ? "checked" : "") + "><span class='slider'></span></label></div>";
+            html += "<div class='row2'>"
+                    "<div class='field'><label>Duration (sec)</label>"
+                    "<input type='number' name='z" + zi + "_aw_dur' value='" + String(z.waterDurationSec) +
+                    "' min='10' max='600'></div>"
+                    "<div class='field'><label>Soak window (min)</label>"
+                    "<input type='number' name='z" + zi + "_aw_soak' value='" + String(z.soakWindowMin) +
+                    "' min='1' max='120'></div></div>";
+            html += "<div class='row2'>"
+                    "<div class='field'><label>Min lux to water</label>"
+                    "<input type='number' name='z" + zi + "_aw_lux' value='" + String(z.minLuxToWater, 0) +
+                    "' min='0' max='100000' step='100'></div>"
+                    "<div class='field'><label>Min temp to water °C</label>"
+                    "<input type='number' name='z" + zi + "_aw_temp' value='" + String(z.minTempToWater, 1) +
+                    "' min='0' max='40' step='0.5'></div></div>";
+            html += "<p style='font-size:.72rem;color:var(--text-dim);margin-top:.4rem;line-height:1.4'>"
+                    "Waters when soil is dry, lux and temp conditions are met. "
+                    "Soak window pauses checks after watering to let soil absorb.</p>";
+            html += "</div>"; // subsection auto-water
+        }
 
         html += "</div>"; // zcard
     }
@@ -589,8 +613,13 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
         snprintf(k, sizeof(k), "z%d_rly_en",   i); appCfg.zones[i].relayEnabled = getBool(k);
         snprintf(k, sizeof(k), "z%d_rly_pin",  i); if (req->hasParam(k,true)) appCfg.zones[i].relayPin  = (uint8_t)req->getParam(k,true)->value().toInt();
         snprintf(k, sizeof(k), "z%d_soil_en",  i); appCfg.zones[i].soilEnabled  = getBool(k);
-        snprintf(k, sizeof(k), "z%d_soil_pin", i); if (req->hasParam(k,true)) appCfg.zones[i].soilPin   = (uint8_t)req->getParam(k,true)->value().toInt();
-        snprintf(k, sizeof(k), "z%d_role", i);      if (req->hasParam(k, true)) appCfg.zones[i].role = (ZoneRole)req->getParam(k,true)->value().toInt();
+        snprintf(k, sizeof(k), "z%d_soil_pin", i); if (req->hasParam(k,true)) appCfg.zones[i].soilPin = (uint8_t)req->getParam(k,true)->value().toInt();
+        snprintf(k, sizeof(k), "z%d_role",     i); if (req->hasParam(k,true)) appCfg.zones[i].role = (ZoneRole)req->getParam(k,true)->value().toInt();
+        snprintf(k, sizeof(k), "z%d_aw_en",    i); appCfg.zones[i].autoWaterEnabled = getBool(k);
+        snprintf(k, sizeof(k), "z%d_aw_dur",   i); if (req->hasParam(k,true)) appCfg.zones[i].waterDurationSec = (uint32_t)req->getParam(k,true)->value().toInt();
+        snprintf(k, sizeof(k), "z%d_aw_soak",  i); if (req->hasParam(k,true)) appCfg.zones[i].soakWindowMin    = (uint32_t)req->getParam(k,true)->value().toInt();
+        snprintf(k, sizeof(k), "z%d_aw_lux",   i); if (req->hasParam(k,true)) appCfg.zones[i].minLuxToWater    = req->getParam(k,true)->value().toFloat();
+        snprintf(k, sizeof(k), "z%d_aw_temp",  i); if (req->hasParam(k,true)) appCfg.zones[i].minTempToWater   = req->getParam(k,true)->value().toFloat();
     }
 
     cfgSave(appCfg);

@@ -6,6 +6,7 @@
 #include "health/greenhouseHealth.h"
 #include "sensors/sensor_BH1750.h"
 #include "output/relay.h"
+#include "output/wateringQueue.h"
 #include "service/web/sparkline.h"
 #include "service/dailyStats.h"
 #include "health/envController.h"
@@ -106,8 +107,25 @@ static void handleRelayPost(AsyncWebServerRequest* req) {
     String  state = "";
     if (req->hasParam("zone",  true)) zone  = req->getParam("zone",  true)->value().toInt();
     if (req->hasParam("state", true)) state = req->getParam("state", true)->value();
-    if (state == "ON")  relaySetOn (zone, "web");
-    if (state == "OFF") relaySetOff(zone, "web");
+
+    if (zone >= CFG_MAX_ZONES) { req->send(400, "text/plain", "bad zone"); return; }
+
+    if (state == "ON") {
+        // Route through queue for WATER zones — ensures mutual exclusion
+        // MIST zones go direct (mist controller owns them, but allow manual override)
+        if (appCfg.zones[zone].role == ZoneRole::WATER) {
+            uint32_t durMs = appCfg.zones[zone].waterDurationSec > 0
+                           ? appCfg.zones[zone].waterDurationSec * 1000UL
+                           : 120000UL;   // 2min fallback
+            wateringQueueAdd(zone, durMs, false, "web_manual");
+        } else {
+            relaySetOn(zone, "web_manual");
+        }
+    } else if (state == "OFF") {
+        wateringQueueCancelZone(zone);
+        relaySetOff(zone, "web_manual");
+    }
+
     req->send(200, "text/plain", relayStateStrByZone(zone));
 }
 
@@ -321,4 +339,3 @@ void setupWebHandlers(AsyncWebServer& server) {
     server.on("/stats", HTTP_GET,  handleDailyStats);
     server.on("/config", HTTP_GET, handleConfigDump);
 }
-

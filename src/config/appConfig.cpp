@@ -63,6 +63,11 @@ void cfgDefaults(AppConfig& cfg) {
     cfg.zones[0].ds18Enabled  = false;
     memset(cfg.zones[0].ds18Addr, 0, sizeof(cfg.zones[0].ds18Addr));
     strlcpy(cfg.zones[0].ds18Label, "", sizeof(cfg.zones[0].ds18Label));
+    cfg.zones[0].autoWaterEnabled  = false;
+    cfg.zones[0].waterDurationSec  = 120;
+    cfg.zones[0].soakWindowMin     = 15;
+    cfg.zones[0].minLuxToWater     = 500.0f;
+    cfg.zones[0].minTempToWater    = 12.0f;
  
     for (uint8_t i = 1; i < CFG_MAX_ZONES; i++) {
         strlcpy(cfg.zones[i].name, "", sizeof(cfg.zones[i].name));
@@ -75,6 +80,11 @@ void cfgDefaults(AppConfig& cfg) {
         cfg.zones[i].ds18Enabled  = false;
         memset(cfg.zones[i].ds18Addr, 0, sizeof(cfg.zones[i].ds18Addr));
         strlcpy(cfg.zones[i].ds18Label, "", sizeof(cfg.zones[i].ds18Label));
+        cfg.zones[i].autoWaterEnabled  = false;
+        cfg.zones[i].waterDurationSec  = 120;
+        cfg.zones[i].soakWindowMin     = 15;
+        cfg.zones[i].minLuxToWater     = 500.0f;
+        cfg.zones[i].minTempToWater    = 12.0f;
 
     }
 
@@ -150,6 +160,11 @@ void cfgLoad(AppConfig& cfg) {
         snprintf(key, sizeof(key), "z%d_role", i);      cfg.zones[i].role = (ZoneRole)prefs.getUChar(key, (uint8_t)cfg.zones[i].role);
         snprintf(key, sizeof(key), "z%d_ds18_lbl", i); prefs.getString(key, cfg.zones[i].ds18Label, sizeof(cfg.zones[i].ds18Label));
         snprintf(key, sizeof(key), "z%d_ds18_adr", i); prefs.getBytes (key, cfg.zones[i].ds18Addr,  sizeof(cfg.zones[i].ds18Addr));
+        snprintf(key, sizeof(key), "z%d_aw_en",    i); cfg.zones[i].autoWaterEnabled = prefs.getBool (key, cfg.zones[i].autoWaterEnabled);
+        snprintf(key, sizeof(key), "z%d_aw_dur",   i); cfg.zones[i].waterDurationSec = prefs.getUInt (key, cfg.zones[i].waterDurationSec);
+        snprintf(key, sizeof(key), "z%d_aw_soak",  i); cfg.zones[i].soakWindowMin    = prefs.getUInt (key, cfg.zones[i].soakWindowMin);
+        snprintf(key, sizeof(key), "z%d_aw_lux",   i); cfg.zones[i].minLuxToWater    = prefs.getFloat(key, cfg.zones[i].minLuxToWater);
+        snprintf(key, sizeof(key), "z%d_aw_temp",  i); cfg.zones[i].minTempToWater   = prefs.getFloat(key, cfg.zones[i].minTempToWater);
     }
 
     //flow sensor
@@ -215,6 +230,11 @@ void cfgSave(const AppConfig& cfg) {
         snprintf(key, sizeof(key), "z%d_ds18_lbl", i); prefs.putString(key, cfg.zones[i].ds18Label);
         snprintf(key, sizeof(key), "z%d_role", i);      prefs.putUChar (key, (uint8_t)cfg.zones[i].role);
         snprintf(key, sizeof(key), "z%d_ds18_adr", i); prefs.putBytes (key, cfg.zones[i].ds18Addr, sizeof(cfg.zones[i].ds18Addr));
+        snprintf(key, sizeof(key), "z%d_aw_en",    i); prefs.putBool  (key, cfg.zones[i].autoWaterEnabled);
+        snprintf(key, sizeof(key), "z%d_aw_dur",   i); prefs.putUInt  (key, cfg.zones[i].waterDurationSec);
+        snprintf(key, sizeof(key), "z%d_aw_soak",  i); prefs.putUInt  (key, cfg.zones[i].soakWindowMin);
+        snprintf(key, sizeof(key), "z%d_aw_lux",   i); prefs.putFloat (key, cfg.zones[i].minLuxToWater);
+        snprintf(key, sizeof(key), "z%d_aw_temp",  i); prefs.putFloat (key, cfg.zones[i].minTempToWater);
     }
 
     prefs.putBool ("flow_en",  cfg.flowEnabled);

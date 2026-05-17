@@ -26,6 +26,7 @@
 #include "health/envController.h"
 #include "output/mistController.h"
 #include "output/wateringQueue.h"
+#include "output/soilAutoWater.h"
 #include <esp_system.h>
 
 #if ENABLE_BME280
@@ -295,6 +296,7 @@ void setupNode() {
     setupTime();
     dailyStatsInit();
     wateringQueueInit();
+    // soilAutoWater needs no explicit init — state defaults to IDLE
 }
 
 static GreenhouseHealth prevHealth = GH_OK;
@@ -315,6 +317,7 @@ void loopNode() {
     envControllerUpdate();
     mistControllerUpdate();
     wateringQueueUpdate();
+    soilAutoWaterUpdate();
 
     #if ENABLE_RELAY
         relayLoopAll();

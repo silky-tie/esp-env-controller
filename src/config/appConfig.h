@@ -44,6 +44,12 @@ struct ZoneConfig {
     uint8_t ds18Addr[CFG_DS18_ADDR_LEN];
     char    ds18Label[CFG_ZONE_NAME_LEN];
 
+    // ── Auto-watering ─────────────────────────────────────────
+    bool     autoWaterEnabled;    // soil-triggered auto watering
+    uint32_t waterDurationSec;    // duration per auto-trigger (seconds)
+    uint32_t soakWindowMin;       // post-water cooldown before re-checking (minutes)
+    float    minLuxToWater;       // skip if lux below this (0 = no check)
+    float    minTempToWater;      // skip if temp below this (0 = no check)
 };
 
 struct AppConfig {
