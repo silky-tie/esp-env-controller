@@ -22,6 +22,8 @@
 #include "health/greenhouseHealth.h"
 #include "service/web/sparkline.h"
 #include "service/dailyStats.h"
+#include "service/task/taskManager.h"
+#include "service/task/taskPage.h"
 #include "health/envController.h"
 #include "output/mistController.h"
 #include <esp_system.h>
@@ -277,9 +279,11 @@ void setupNode() {
     initWiFi();
     setupWebHandlers(server);
     setupSettingsHandler(server);
+    setupTasksHandler(server);
     setupTime();
     dailyStatsInit();
     sparkInit();
+    taskManagerInit();
 }
 
 static GreenhouseHealth prevHealth = GH_OK;
@@ -311,6 +315,7 @@ void loopNode() {
     
 
     dailyStatsLoop();
+    taskManagerUpdate();
 
     rebootLoopCheck();
 }
