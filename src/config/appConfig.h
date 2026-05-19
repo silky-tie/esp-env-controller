@@ -18,6 +18,7 @@ constexpr size_t CFG_MQTT_HOST_LEN = 65;
 constexpr size_t CFG_ZONE_NAME_LEN = 24;
 constexpr size_t  CFG_DS18_ADDR_LEN = 8;    // 64-bit OneWire ROM address
 constexpr uint8_t CFG_MAX_ZONES   = 4;    // expandable
+constexpr uint8_t CFG_MAX_TASKS   = 8;
 
 enum class ZoneRole : uint8_t {
     WATER = 0,
@@ -46,6 +47,23 @@ struct ZoneConfig {
 
 };
 
+// ── Task alert levels ─────────────────────────────────────────
+enum class TaskAlert : uint8_t {
+    LOW    = 0,
+    MEDIUM = 1,
+    HIGH   = 2
+};
+
+// ── Task definition ───────────────────────────────────────────
+struct TaskConfig {
+    char      name[32];           // "Feed tomatoes"
+    char      id[16];             // "feed_tomatoes" — used in MQTT/events
+    uint16_t  intervalDays;       // repeat every N days
+    uint32_t  lastDoneEpoch;      // unix timestamp of last completion (0 = never)
+    uint8_t   warnDaysBeforeDue;  // start warning this many days early
+    TaskAlert alertLevel;         // LOW / MEDIUM / HIGH
+    bool      enabled;
+};
 struct AppConfig {
     // ── Network ───────────────────────────────────────────────
     char    wifiSSID    [CFG_SSID_LEN];
@@ -91,6 +109,10 @@ struct AppConfig {
 
     //Display Settings
     bool sparkEnabled; //show sparkline graphs on display
+
+    // ── Tasks ─────────────────────────────────────────────────
+    TaskConfig tasks[CFG_MAX_TASKS];
+    uint8_t    taskCount;
 };
 
 // ── NVS interface ─────────────────────────────────────────────
