@@ -49,9 +49,9 @@ struct ZoneConfig {
 
 // ── Task alert levels ─────────────────────────────────────────
 enum class TaskAlert : uint8_t {
-    LOW    = 0,
-    MEDIUM = 1,
-    HIGH   = 2
+    ALERT_LOW    = 0,
+    ALERT_MEDIUM = 1,
+    ALERT_HIGH   = 2
 };
 
 // ── Task definition ───────────────────────────────────────────

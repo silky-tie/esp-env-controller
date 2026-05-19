@@ -142,9 +142,9 @@ const char* taskStateStr(TaskState s) {
 
 const char* taskAlertStr(TaskAlert a) {
     switch (a) {
-        case TaskAlert::LOW:    return "low";
-        case TaskAlert::MEDIUM: return "medium";
-        case TaskAlert::HIGH:   return "high";
+        case TaskAlert::ALERT_LOW:    return "low";
+        case TaskAlert::ALERT_MEDIUM: return "medium";
+        case TaskAlert::ALERT_HIGH:   return "high";
         default:                return "low";
     }
 }
