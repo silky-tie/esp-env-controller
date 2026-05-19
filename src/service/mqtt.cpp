@@ -3,6 +3,7 @@
 #include "config/appConfig.h"
 #include "config/timings.h"
 #include "output/relay.h"
+#include "service/task/taskManager.h"
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <WebSerial.h>
@@ -162,12 +163,25 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     if (strcmp(topic, TOPIC_CMD_RELAY) == 0) {
         handleRelayCmd(msg);
     }
+    else if (strcmp(topic, TOPIC_CMD_TASK_DONE) == 0) {
+        // Payload: task id string e.g. "feed_tomatoes"
+        // or JSON: {"id":"feed_tomatoes"}
+        String id = msg;
+        if (msg.startsWith("{")) {
+            StaticJsonDocument<64> doc;
+            if (deserializeJson(doc, msg) == DeserializationError::Ok)
+                id = doc["id"] | "";
+        }
+        if (id.length()) taskMarkDoneById(id.c_str(), 0);
+    }
     // Add more topic handlers here as expanding functionality (e.g. config updates)
+
 }
 
 void onMqttConnected() {
     mqttClient.subscribe(TOPIC_CMD_RELAY);
-    WebSerial.println("[MQTT] Subscribed to relay cmd");
+    mqttClient.subscribe(TOPIC_CMD_TASK_DONE);
+    WebSerial.println("[MQTT] Subscribed to relay + task cmds");
 }
 
 // ── Setup ─────────────────────────────────────────────────────

@@ -36,6 +36,33 @@ static TaskState computeState(const TaskConfig& t, int32_t days) {
     return TaskState::PENDING;
 }
 
+// ── MQTT full status publish ───────────────────────────────────
+void mqttPublishTaskStatus() {
+    if (!mqttClient.connected()) return;
+
+    StaticJsonDocument<512> doc;
+    JsonArray arr = doc.createNestedArray("tasks");
+
+    for (uint8_t i = 0; i < appCfg.taskCount && i < CFG_MAX_TASKS; i++) {
+        const TaskConfig& t  = appCfg.tasks[i];
+        const TaskStatus& st = s_status[i];
+        if (!t.enabled) continue;
+
+        JsonObject obj = arr.createNestedObject();
+        obj["id"]           = t.id;
+        obj["name"]         = t.name;
+        obj["state"]        = taskStateStr(st.state);
+        obj["days_until"]   = st.daysUntilDue;
+        obj["alert"]        = taskAlertStr(t.alertLevel);
+        obj["interval_d"]   = t.intervalDays;
+        obj["last_done"]    = t.lastDoneEpoch;
+    }
+
+    char buf[512];
+    serializeJson(doc, buf, sizeof(buf));
+    mqttClient.publish(TOPIC_TASKS, buf, true);  // retained
+}
+
 // ── Init ──────────────────────────────────────────────────────
 void taskManagerInit() {
     memset(s_status, 0, sizeof(s_status));
