@@ -48,3 +48,4 @@ void sparkPush(float airTemp, float humidity, float extTemp,
 
 void sparkSaveToNVS();
 void sparkLoadFromNVS();
+void sparkClearNVS();

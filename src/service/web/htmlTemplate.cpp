@@ -442,15 +442,15 @@ function drawSparkline(canvasId, values, color='#4ade80') {
   const el = document.getElementById(canvasId);
   if (!el || !values.length) return;
   const w = 80, h = 28;
-  const valid = values.filter(v => v !== null);
-  if (!valid.length) return;
+  const valid = values.filter(v => v !== null && v !== 0);  // ← add v !== 0
+  if (valid.length < 2) return;
   const min = Math.min(...valid), max = Math.max(...valid);
   const range = max - min || 1;
-  const pts = values.map((v, i) => {
-    const x = (i / (values.length - 1)) * w;
-    const y = v === null ? null : h - ((v - min) / range) * (h - 4) - 2;
-    return y === null ? null : `${x},${y}`;
-  }).filter(Boolean).join(' ');
+  const pts = valid.map((v, i) => {        // ← iterate valid, not values
+    const x = (i / (valid.length - 1)) * w;
+    const y = h - ((v - min) / range) * (h - 4) - 2;
+    return `${x},${y}`;
+  }).join(' ');
   el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
     <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5"
               stroke-linejoin="round" stroke-linecap="round"/>
