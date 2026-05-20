@@ -103,6 +103,18 @@ const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
   .card-inner .card-text{flex:1;min-width:0;}
   .spark-wrap{flex-shrink:0;width:80px;height:28px;opacity:.7;}
   .spark-wrap svg{display:block;}
+
+  /* ── Task card ── */
+  .card-tasks{grid-column:1/-1;}
+  .task-row{display:flex;align-items:center;gap:.75rem;padding:.5rem 0;border-bottom:1px solid var(--border);}
+  .task-row:last-child{border-bottom:none;}
+  .task-state-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+  .dot-pending {background:var(--border);}
+  .dot-due     {background:var(--amber);box-shadow:0 0 5px var(--amber);}
+  .dot-overdue {background:var(--red);box-shadow:0 0 5px var(--red);}
+  .dot-critical{background:var(--red);box-shadow:0 0 8px var(--red);animation:pulse 1.2s infinite;}
+  .task-name{flex:1;font-size:.85rem;}
+  .task-when{font-family:var(--mono);font-size:.72rem;color:var(--text-dim);}
  
   /* ── Relay card ── */
   .card-relay{grid-column:1/-1;}
@@ -239,6 +251,19 @@ const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
     <div id="relay-zones">%RELAY_ZONES%</div>
   </div>
  
+  <!-- System info -->
+  <!-- Task summary card — top 2 tasks by priority -->
+  <div class="card card-tasks" id="task-card" style="grid-column:1/-1">
+    <div class="card-label" style="display:flex;align-items:center;justify-content:space-between">
+      <span>&#9745; Tasks</span>
+      <a href="/tasks" style="font-family:var(--mono);font-size:.68rem;color:var(--text-dim);
+         text-decoration:none;padding:.2rem .6rem;border:1px solid var(--border);
+         border-radius:2px" onmouseover="this.style.color='var(--green)'"
+         onmouseout="this.style.color='var(--text-dim)'">Manage all &#8599;</a>
+    </div>
+    <div id="task-summary">%TASK_SUMMARY%</div>
+  </div>
+
   <!-- System info -->
   <div class="card card-sys">
     <div>
