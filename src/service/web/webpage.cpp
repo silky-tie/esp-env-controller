@@ -328,5 +328,9 @@ void setupWebHandlers(AsyncWebServer& server) {
     server.on("/data",  HTTP_GET,  handleDataJson);
     server.on("/stats", HTTP_GET,  handleDailyStats);
     server.on("/config", HTTP_GET, handleConfigDump);
+    server.on("/spark/clear", HTTP_POST, [](AsyncWebServerRequest* req) {
+        sparkClearNVS();
+        req->send(200, "text/plain", "Spark NVS cleared");
+});
 }
 

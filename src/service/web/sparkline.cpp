@@ -169,3 +169,13 @@ void sparkLoadFromNVS() {
 
     Serial.printf("[Spark] NVS: loaded — temp %d points\n", s_tempCount);
 }
+
+void sparkClearNVS() {
+    s_sparkPrefs.begin("spark_meta", false);
+    s_sparkPrefs.clear();
+    s_sparkPrefs.end();
+    s_sparkPrefs.begin("spark_data", false);
+    s_sparkPrefs.clear();
+    s_sparkPrefs.end();
+    Serial.println("[Spark] NVS cleared");
+}

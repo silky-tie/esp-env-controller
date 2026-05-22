@@ -239,6 +239,10 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
         onsubmit="return confirm('Erase all settings and reboot?')">
     <button type="submit" class="btn btn-red">Factory Reset</button>
   </form>
+  <form action="/spark/clear" method="POST"
+        onsubmit="return confirm('Clear sparkline data?')">
+    <button type="submit" class="btn btn-red">Clear Sparkline Data</button>
+  </form>
 </div>
 
 <script>
