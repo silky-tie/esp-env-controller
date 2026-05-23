@@ -1,0 +1,254 @@
+[
+    {
+        "id": "webhook-email-tab",
+        "type": "tab",
+        "label": "Task Email (Webhook)",
+        "disabled": false,
+        "info": "MQTT → Webhook POST to Ubuntu email service\nSimple, elegant, secure architecture"
+    },
+    {
+        "id": "434451a5efaf0fd9",
+        "type": "mqtt in",
+        "z": "webhook-email-tab",
+        "name": "TEST",
+        "topic": "home/greenhouse/cmd/task/done",
+        "qos": "0",
+        "datatype": "utf8",
+        "broker": "3f8d107773e1a1e1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 170,
+        "y": 280,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "mqtt-in-webhook",
+        "type": "mqtt in",
+        "z": "webhook-email-tab",
+        "name": "GH - tasks status",
+        "topic": "home/greenhouse/tasks/status",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "3f8d107773e1a1e1",
+        "nl": false,
+        "rap": false,
+        "rh": 0,
+        "inputs": 0,
+        "x": 200,
+        "y": 200,
+        "wires": [
+            [
+                "parse-tasks-webhook"
+            ]
+        ]
+    },
+    {
+        "id": "parse-tasks-webhook",
+        "type": "function",
+        "z": "webhook-email-tab",
+        "name": "Parse Task Array",
+        "func": "const payload = msg.payload;\n\nif (!payload || !Array.isArray(payload.tasks)) {\n    node.debug('Invalid payload structure');\n    return null;\n}\n\nconst tasks = payload.tasks;\nif (tasks.length === 0) {\n    node.debug('No tasks in message');\n    return null;\n}\n\nnode.debug(`Processing ${tasks.length} task(s)`);\n\n// Return one message per task\nreturn tasks.map((task, idx) => ({\n    payload: task,\n    _msgid: msg._msgid + '-' + idx\n}));\n",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 390,
+        "y": 200,
+        "wires": [
+            [
+                "filter-due-webhook",
+                "d248df48a2fccfd0"
+            ]
+        ]
+    },
+    {
+        "id": "filter-due-webhook",
+        "type": "function",
+        "z": "webhook-email-tab",
+        "name": "Filter: state === 'due'",
+        "func": "const task = msg.payload;\n\nif (!task.state || task.state !== 'due') {\n    node.debug(`Skipping task ${task.id}: state is '${task.state}'`);\n    return null;\n}\n\nnode.debug(`Task ${task.id} is due: ${task.name}`);\nreturn msg;\n",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 430,
+        "y": 240,
+        "wires": [
+            [
+                "format-webhook-payload"
+            ]
+        ]
+    },
+    {
+        "id": "format-webhook-payload",
+        "type": "function",
+        "z": "webhook-email-tab",
+        "name": "Format for Webhook",
+        "func": "const task = msg.payload;\n\n// Calculate next due date\nconst lastDone = task.last_done || 0;\nconst intervalDays = task.interval_d || 7;\nconst lastDoneStr = lastDone === 0 ? 'Never' : new Date(lastDone * 1000).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'});\nconst nextDueDate = lastDone === 0 ? new Date() : new Date((lastDone + (intervalDays * 86400)) * 1000);\nconst nextDueDateStr = nextDueDate.toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'});\n\nconst priorityMap = {\n  'high': 'High',\n  'medium': 'Medium',\n  'low': 'Low'\n};\n\nconst priority = priorityMap[task.alert] || 'Low';\n\n// Build webhook payload\nmsg.payload = {\n    task_id: task.id,\n    task_name: task.name,\n    task_state: task.state,\n    next_due: nextDueDateStr,\n    interval_days: intervalDays,\n    last_done: lastDoneStr,\n    priority: priority\n};\n\nmsg.topic = 'webhook/send-email';\n\nnode.debug(`Formatted for webhook: ${task.id}`);\nreturn msg;\n",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 760,
+        "y": 240,
+        "wires": [
+            [
+                "call-webhook"
+            ]
+        ]
+    },
+    {
+        "id": "call-webhook",
+        "type": "http request",
+        "z": "webhook-email-tab",
+        "name": "POST to Webhook",
+        "method": "POST",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "http://192.168.1.83:8766/send-email",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 970,
+        "y": 240,
+        "wires": [
+            [
+                "webhook-success"
+            ]
+        ]
+    },
+    {
+        "id": "webhook-success",
+        "type": "function",
+        "z": "webhook-email-tab",
+        "name": "Handle Response",
+        "func": "// Parse webhook response\nlet response = {};\ntry {\n    response = JSON.parse(msg.payload);\n} catch (e) {\n    node.warn(`Failed to parse response: ${msg.payload}`);\n    response = {status: 'error', code: 500};\n}\n\nif (response.status === 'sent') {\n    msg.topic = 'webhook/success';\n    node.status({fill: 'green', shape: 'dot', text: `Email sent: ${response.message}`});\n} else if (response.status === 'skipped') {\n    msg.topic = 'webhook/skipped';\n    node.status({ fill: 'blue', shape: 'dot', text: `Skipped (recently sent): ${response.message}`});\n} else {\n    msg.topic = 'webhook/error';\n    node.status({ fill: 'red', shape: 'dot', text: `Error: ${response.message}`});\n}\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 970,
+        "y": 320,
+        "wires": [
+            [
+                "debug-webhook-success"
+            ]
+        ]
+    },
+    {
+        "id": "debug-webhook-success",
+        "type": "debug",
+        "z": "webhook-email-tab",
+        "name": "✓ Success",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload.task_name",
+        "targetType": "msg",
+        "statusVal": "payload.task_name",
+        "statusType": "auto",
+        "x": 1130,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "d248df48a2fccfd0",
+        "type": "function",
+        "z": "webhook-email-tab",
+        "name": "Filter: state === 'pending'",
+        "func": "const task = msg.payload;\n\nif (!task.state || task.state !== 'pending') {\n    node.debug(`Clearing ${task.id}: state is '${task.state}'`);\n    return null;\n}\n\nnode.debug(`Task ${task.id} is due: ${task.name}`);\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 280,
+        "wires": [
+            [
+                "30fd877dd6756ecf"
+            ]
+        ]
+    },
+    {
+        "id": "30fd877dd6756ecf",
+        "type": "function",
+        "z": "webhook-email-tab",
+        "name": "Format for Webhook",
+        "func": "const task = msg.payload;\n\n// Calculate next due date\nconst lastDone = task.last_done || 0;\nconst intervalDays = task.interval_d || 7;\nconst lastDoneStr = lastDone === 0 ? 'Never' : new Date(lastDone * 1000).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'});\nconst nextDueDate = lastDone === 0 ? new Date() : new Date((lastDone + (intervalDays * 86400)) * 1000);\nconst nextDueDateStr = nextDueDate.toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'});\n\nconst priorityMap = {\n  'high': 'High',\n  'medium': 'Medium',\n  'low': 'Low'\n};\n\nconst priority = priorityMap[task.alert] || 'Low';\n\n// Build webhook payload\nmsg.payload = {\n    task_id: task.id,\n    task_name: task.name,\n    task_state: task.state,\n    next_due: nextDueDateStr,\n    interval_days: intervalDays,\n    last_done: lastDoneStr,\n    priority: priority\n};\n\nmsg.topic = 'webhook/clear-task';\n\nnode.debug(`Formatted for webhook: ${task.id}`);\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 760,
+        "y": 280,
+        "wires": [
+            [
+                "0904a7c1960323ee"
+            ]
+        ]
+    },
+    {
+        "id": "0904a7c1960323ee",
+        "type": "http request",
+        "z": "webhook-email-tab",
+        "name": "POST to Webhook",
+        "method": "POST",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "http://192.168.1.83:8766/clear-task",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 970,
+        "y": 280,
+        "wires": [
+            [
+                "webhook-success"
+            ]
+        ]
+    },
+    {
+        "id": "3f8d107773e1a1e1",
+        "type": "mqtt-broker",
+        "name": "PXE MQTT",
+        "broker": "192.168.1.67",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    }
+]
