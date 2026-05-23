@@ -1,0 +1,18 @@
+[Unit]
+Description=ESP-Botanic Email Webhook (Python)
+After=network.target
+Documentation=https://
+
+[Service]
+Type=simple
+User=tyler
+WorkingDirectory=/opt/scripts
+ExecStart=/usr/bin/python3 /opt/homelab/lib/gh-webhook.py
+Environment="ESP_WEBHOOK_PORT=8766"
+Restart=on-failure
+RestartSec=10
+StandardOutput=append:/var/log/esp-botanic-webhook.log
+StandardError=append:/var/log/esp-botanic-webhook.log
+
+[Install]
+WantedBy=multi-user.target

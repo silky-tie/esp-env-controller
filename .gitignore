@@ -4,3 +4,5 @@
 .vscode/launch.json
 .vscode/ipch
 ESP-botanic.code-workspace
+infrastructure/tasks/webhook/gh-rsyncToControlRepo.conf
+infrastructure/tasks/webhook/gh-rsyncToControlRepo.sh
