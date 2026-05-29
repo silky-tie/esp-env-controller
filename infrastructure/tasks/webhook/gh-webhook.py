@@ -195,26 +195,47 @@ class EmailSender:
         return headers + body
     
     def send(self, task_name, task_state, next_due, interval_days, last_done, priority):
-        """Generate email and send via msmtp"""
+        """Generate email and send via msmtp to all configured recipients"""
         
         try:
-            # Build complete email with all variables substituted
-            email_content = self._build_email(task_name, task_state, next_due, interval_days, last_done, priority)
-            
-            # Send via msmtp
-            result = subprocess.run(
-                ["msmtp", self.config.to_addr],
-                input=email_content,
-                capture_output=True,
-                text=True,
-                timeout=10
+            email_content = self._build_email(
+                task_name,
+                task_state,
+                next_due,
+                interval_days,
+                last_done,
+                priority
             )
-            
-            if result.returncode != 0:
-                log.error("msmtp failed: %s", result.stderr)
-                raise RuntimeError(f"Email send failed: {result.stderr}")
-            
-            log.info("Email sent successfully for task: %s", task_name)
+
+            recipients = [
+                addr.strip()
+                for addr in self.config.to_addr.split(",")
+                if addr.strip()
+            ]
+
+            if not recipients:
+                raise RuntimeError("No email recipients configured")
+
+            for recipient in recipients:
+                result = subprocess.run(
+                    ["msmtp", recipient],
+                    input=email_content,
+                    capture_output=True,
+                    text=True,
+                    timeout=10
+                )
+
+                if result.returncode != 0:
+                    log.error("msmtp failed for %s: %s", recipient, result.stderr)
+                    raise RuntimeError(f"Email send to {recipient} failed: {result.stderr}")
+
+                log.info("Email sent to: %s", recipient)
+
+            log.info(
+                "Email sent successfully for task: %s to %d recipient(s)",
+                task_name,
+                len(recipients)
+            )
             return True
             
         except subprocess.TimeoutExpired:
