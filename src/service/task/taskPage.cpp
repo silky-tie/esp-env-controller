@@ -2,6 +2,7 @@
 #include "config/appConfig.h"
 #include "service/task/taskManager.h"
 #include "service/mqtt.h"
+#include "service/auth/auth.h"
 #include <Arduino.h>
 #include <time.h>
 
@@ -310,12 +311,16 @@ static String buildTaskCards() {
 //  HANDLERS
 // ═══════════════════════════════════════════════════════════════
 static void handleTasksPage(AsyncWebServerRequest* req) {
+    if (!requireTaskAccess(req)) return;
+
     String html = FPSTR(TASKS_HTML);
     html.replace("%TASK_CARDS%", buildTaskCards());
     req->send(200, "text/html", html);
 }
 
 static void handleTaskDone(AsyncWebServerRequest* req) {
+    if (!requireTaskAccess(req)) return;
+
     if (!req->hasParam("idx", true)) { req->send(400); return; }
     uint8_t idx = req->getParam("idx", true)->value().toInt();
     taskMarkDone(idx, 0);
@@ -323,6 +328,8 @@ static void handleTaskDone(AsyncWebServerRequest* req) {
 }
 
 static void handleTaskSave(AsyncWebServerRequest* req) {
+    if (!requireTaskAccess(req)) return;
+
     auto getP = [&](const char* k) -> String {
         return req->hasParam(k, true) ? req->getParam(k, true)->value() : String("");
     };
@@ -357,6 +364,8 @@ static void handleTaskSave(AsyncWebServerRequest* req) {
 }
 
 static void handleTaskDelete(AsyncWebServerRequest* req) {
+    if (!requireTaskAccess(req)) return;
+
     if (!req->hasParam("idx", true)) { req->send(400); return; }
     uint8_t idx = req->getParam("idx", true)->value().toInt();
     if (idx >= CFG_MAX_TASKS || idx >= appCfg.taskCount) { req->send(400); return; }
