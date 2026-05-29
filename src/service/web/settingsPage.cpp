@@ -5,6 +5,7 @@
 #include "service/reboot.h"
 #include "service/dailyStats.h"
 #include "service/web/sparkline.h"
+#include "service/auth/auth.h"
 #include <Arduino.h>
 #include <Wire.h>
 #include <WiFi.h>
@@ -411,6 +412,8 @@ static String buildZoneCards() {
 //  PAGE HANDLER
 // ═══════════════════════════════════════════════════════════════
 static void handleSettingsGet(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     String html = FPSTR(SETTINGS_HTML);
 
     // Detect if request came in via forwarded host
@@ -459,6 +462,8 @@ static void handleSettingsGet(AsyncWebServerRequest* req) {
 //  SAVE HANDLER
 // ═══════════════════════════════════════════════════════════════
 static void handleSettingsSave(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     auto getF = [&](const char* k, float fb) {
         return req->hasParam(k, true) ? req->getParam(k, true)->value().toFloat() : fb;
     };
@@ -526,6 +531,8 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
 //  CALIBRATION ENDPOINTS
 // ═══════════════════════════════════════════════════════════════
 static void handleSoilCalDry(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     if (!req->hasParam("zone", true)) { req->send(400); return; }
     uint8_t zi = req->getParam("zone", true)->value().toInt();
     if (zi >= CFG_MAX_ZONES) { req->send(400); return; }
@@ -537,6 +544,8 @@ static void handleSoilCalDry(AsyncWebServerRequest* req) {
 }
 
 static void handleSoilCalWet(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     if (!req->hasParam("zone", true)) { req->send(400); return; }
     uint8_t zi = req->getParam("zone", true)->value().toInt();
     if (zi >= CFG_MAX_ZONES) { req->send(400); return; }
@@ -549,6 +558,8 @@ static void handleSoilCalWet(AsyncWebServerRequest* req) {
 
 // ── DS18B20 bus scan ──────────────────────────────────────────
 static void handleDS18Scan(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     uint8_t addrs[8][8];
     uint8_t found = ds18ScanBus(addrs, 8);
 
@@ -569,6 +580,8 @@ static void handleDS18Scan(AsyncWebServerRequest* req) {
 
 // I2C scan endpoint for debugging ------------------------------------
 static void handleI2CScan(AsyncWebServerRequest* req) {
+  if (!requireAdmin(req)) return;
+
   Wire.begin(21, 22); 
   String result = "I2C scan:\n";
     for (uint8_t addr = 1; addr < 127; addr++) {
@@ -583,6 +596,8 @@ static void handleI2CScan(AsyncWebServerRequest* req) {
 }
 
 static void handleSaveStats(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     dailyStatsSave();
     sparkSaveToNVS();
     req->send(200, "text/plain", "saved");
@@ -591,6 +606,8 @@ static void handleSaveStats(AsyncWebServerRequest* req) {
 
 // ── Factory reset ─────────────────────────────────────────────
 static void handleFactoryReset(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     req->send(200, "text/html",
         "<html><body style='background:#0e1210;color:#f87171;font-family:monospace;"
         "display:flex;align-items:center;justify-content:center;height:100vh'>"
