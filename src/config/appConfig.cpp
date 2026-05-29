@@ -79,6 +79,35 @@ void cfgDefaults(AppConfig& cfg) {
 
     }
 
+    // Tasks — two example tasks pre-populated
+    cfg.taskCount = 2;
+
+    strlcpy(cfg.tasks[0].name,  "Feed tomatoes",  sizeof(cfg.tasks[0].name));
+    strlcpy(cfg.tasks[0].id,    "feed_tomatoes",  sizeof(cfg.tasks[0].id));
+    cfg.tasks[0].intervalDays      = 14;
+    cfg.tasks[0].lastDoneEpoch     = 0;
+    cfg.tasks[0].warnDaysBeforeDue = 2;
+    cfg.tasks[0].alertLevel        = TaskAlert::ALERT_MEDIUM;
+    cfg.tasks[0].enabled           = true;
+
+    strlcpy(cfg.tasks[1].name,  "Pest inspection", sizeof(cfg.tasks[1].name));
+    strlcpy(cfg.tasks[1].id,    "pest_check",      sizeof(cfg.tasks[1].id));
+    cfg.tasks[1].intervalDays      = 7;
+    cfg.tasks[1].lastDoneEpoch     = 0;
+    cfg.tasks[1].warnDaysBeforeDue = 1;
+    cfg.tasks[1].alertLevel        = TaskAlert::ALERT_LOW;
+    cfg.tasks[1].enabled           = true;
+
+    for (uint8_t i = 2; i < CFG_MAX_TASKS; i++) {
+        strlcpy(cfg.tasks[i].name, "", sizeof(cfg.tasks[i].name));
+        strlcpy(cfg.tasks[i].id,   "", sizeof(cfg.tasks[i].id));
+        cfg.tasks[i].intervalDays      = 7;
+        cfg.tasks[i].lastDoneEpoch     = 0;
+        cfg.tasks[i].warnDaysBeforeDue = 1;
+        cfg.tasks[i].alertLevel        = TaskAlert::ALERT_LOW;
+        cfg.tasks[i].enabled           = false;
+    }
+
     cfg.configured = false;
 }
 
@@ -149,6 +178,20 @@ void cfgLoad(AppConfig& cfg) {
         snprintf(key, sizeof(key), "z%d_ds18_adr", i); prefs.getBytes (key, cfg.zones[i].ds18Addr,  sizeof(cfg.zones[i].ds18Addr));
     }
 
+    // Tasks
+    cfg.taskCount = prefs.getUChar("task_count", cfg.taskCount);
+    cfg.taskCount = min(cfg.taskCount, (uint8_t)CFG_MAX_TASKS);
+    for (uint8_t i = 0; i < CFG_MAX_TASKS; i++) {
+        char key[18];
+        snprintf(key, sizeof(key), "t%d_name", i);    prefs.getString(key, cfg.tasks[i].name, sizeof(cfg.tasks[i].name));
+        snprintf(key, sizeof(key), "t%d_id",   i);    prefs.getString(key, cfg.tasks[i].id,   sizeof(cfg.tasks[i].id));
+        snprintf(key, sizeof(key), "t%d_intv", i);    cfg.tasks[i].intervalDays      = prefs.getUShort(key, cfg.tasks[i].intervalDays);
+        snprintf(key, sizeof(key), "t%d_done", i);    cfg.tasks[i].lastDoneEpoch     = prefs.getUInt  (key, cfg.tasks[i].lastDoneEpoch);
+        snprintf(key, sizeof(key), "t%d_warn", i);    cfg.tasks[i].warnDaysBeforeDue = prefs.getUChar (key, cfg.tasks[i].warnDaysBeforeDue);
+        snprintf(key, sizeof(key), "t%d_alrt", i);    cfg.tasks[i].alertLevel        = (TaskAlert)prefs.getUChar(key, (uint8_t)cfg.tasks[i].alertLevel);
+        snprintf(key, sizeof(key), "t%d_en",   i);    cfg.tasks[i].enabled           = prefs.getBool  (key, cfg.tasks[i].enabled);
+    }
+
     cfg.configured = prefs.getBool("configured", false);
 
     prefs.end();
@@ -210,6 +253,18 @@ void cfgSave(const AppConfig& cfg) {
         snprintf(key, sizeof(key), "z%d_ds18_adr", i); prefs.putBytes (key, cfg.zones[i].ds18Addr, sizeof(cfg.zones[i].ds18Addr));
     }
 
+    // Tasks
+    prefs.putUChar("task_count", cfg.taskCount);
+    for (uint8_t i = 0; i < CFG_MAX_TASKS; i++) {
+        char key[18];
+        snprintf(key, sizeof(key), "t%d_name", i); prefs.putString (key, cfg.tasks[i].name);
+        snprintf(key, sizeof(key), "t%d_id",   i); prefs.putString (key, cfg.tasks[i].id);
+        snprintf(key, sizeof(key), "t%d_intv", i); prefs.putUShort (key, cfg.tasks[i].intervalDays);
+        snprintf(key, sizeof(key), "t%d_done", i); prefs.putUInt   (key, cfg.tasks[i].lastDoneEpoch);
+        snprintf(key, sizeof(key), "t%d_warn", i); prefs.putUChar  (key, cfg.tasks[i].warnDaysBeforeDue);
+        snprintf(key, sizeof(key), "t%d_alrt", i); prefs.putUChar  (key, (uint8_t)cfg.tasks[i].alertLevel);
+        snprintf(key, sizeof(key), "t%d_en",   i); prefs.putBool   (key, cfg.tasks[i].enabled);
+    }
 
     prefs.putBool("configured", cfg.configured);
 

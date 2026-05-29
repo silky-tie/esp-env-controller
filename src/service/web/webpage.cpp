@@ -8,6 +8,7 @@
 #include "output/relay.h"
 #include "service/web/sparkline.h"
 #include "service/dailyStats.h"
+#include "service/task/taskManager.h"
 #include "health/envController.h"
 #include "output/mistController.h"
 #include <Arduino.h>
@@ -22,6 +23,60 @@ static String uptimeStr() {
     uint32_t m = s / 60; s %= 60;
     uint32_t h = m / 60; m %= 60;
     return String(h) + "h " + String(m) + "m " + String(s) + "s";
+}
+
+// ── Task summary — top 2 by priority for dashboard card ───────
+static const char* taskDotClass(TaskState s) {
+    switch (s) {
+        case TaskState::DUE:      return "dot-due";
+        case TaskState::OVERDUE:  return "dot-overdue";
+        case TaskState::CRITICAL: return "dot-critical";
+        default:                  return "dot-pending";
+    }
+}
+
+static String taskWhenStr(int32_t days) {
+    if (days < 0)  return String(-days) + "d overdue";
+    if (days == 0) return "today";
+    return "in " + String(days) + "d";
+}
+
+static String buildTaskSummary() {
+    // Collect enabled tasks, sort by state desc then days asc
+    uint8_t order[CFG_MAX_TASKS];
+    uint8_t count = 0;
+    for (uint8_t i = 0; i < appCfg.taskCount && i < CFG_MAX_TASKS; i++) {
+        if (appCfg.tasks[i].enabled) order[count++] = i;
+    }
+    for (uint8_t a = 0; a < count; a++) {
+        for (uint8_t b = a + 1; b < count; b++) {
+            TaskStatus sa = taskGetStatus(order[a]);
+            TaskStatus sb = taskGetStatus(order[b]);
+            bool swap = ((uint8_t)sb.state > (uint8_t)sa.state) ||
+                        ((uint8_t)sb.state == (uint8_t)sa.state &&
+                         sb.daysUntilDue < sa.daysUntilDue);
+            if (swap) { uint8_t t = order[a]; order[a] = order[b]; order[b] = t; }
+        }
+    }
+
+    if (!count) return "<p style='font-size:.82rem;color:var(--text-dim)'>No tasks configured</p>";
+
+    String html;
+    uint8_t shown = min(count, (uint8_t)2);
+    for (uint8_t n = 0; n < shown; n++) {
+        uint8_t    i  = order[n];
+        TaskStatus st = taskGetStatus(i);
+        html += "<div class='task-row'>"
+                "<span class='task-state-dot " + String(taskDotClass(st.state)) + "'></span>"
+                "<span class='task-name'>" + String(appCfg.tasks[i].name) + "</span>"
+                "<span class='task-when'>" + taskWhenStr(st.daysUntilDue) + "</span>"
+                "</div>";
+    }
+    if (count > 2) {
+        html += "<p style='font-size:.72rem;color:var(--text-dim);margin-top:.5rem'>"
+                + String(count - 2) + " more — <a href='/tasks' style='color:var(--text-dim)'>view all</a></p>";
+    }
+    return html;
 }
 
 // ── Build relay zone controls for dashboard ───────────────────
@@ -97,6 +152,7 @@ static void handleDashboard(AsyncWebServerRequest* req) {
     html.replace("%TEMP_MIN%",  String(appCfg.minTempC, 1));
     html.replace("%TEMP_MAX%",  String(appCfg.maxTempC, 1));
     html.replace("%RELAY_ZONES%", buildRelayZones());
+    html.replace("%TASK_SUMMARY%", buildTaskSummary());
 
     bool wifiOK = WiFi.status() == WL_CONNECTED;
     // RSSI → 1-3 bar level
