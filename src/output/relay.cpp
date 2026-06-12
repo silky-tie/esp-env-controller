@@ -12,19 +12,23 @@ struct RelayInstance {
 };
 
 static RelayInstance s_relays[CFG_MAX_ZONES] = {};
+static constexpr uint8_t RELAY_ON_LEVEL  = LOW;
+static constexpr uint8_t RELAY_OFF_LEVEL = HIGH;
+
 
 void relaySetup(uint8_t zoneIdx, uint8_t pin) {
     if (zoneIdx >= CFG_MAX_ZONES || pin == 0) return;
     s_relays[zoneIdx] = { pin, false, 0, true };
+    digitalWrite(pin, RELAY_OFF_LEVEL);
     pinMode(pin, OUTPUT);
-    digitalWrite(pin, LOW);
+    digitalWrite(pin, RELAY_OFF_LEVEL);
     Serial.printf("[Relay] Zone %d on pin %d OK\n", zoneIdx, pin);
 }
 
 void relaySetOn(uint8_t zoneIdx, const char* reason) {
     if (zoneIdx >= CFG_MAX_ZONES || !s_relays[zoneIdx].configured) return;
     if (s_relays[zoneIdx].on) return;
-    digitalWrite(s_relays[zoneIdx].pin, HIGH);
+    digitalWrite(s_relays[zoneIdx].pin, RELAY_ON_LEVEL);
     s_relays[zoneIdx].on   = true;
     s_relays[zoneIdx].onAt = millis();
     mqttPublishEvent(EVT_RELAY_ON, reason);
@@ -34,7 +38,7 @@ void relaySetOn(uint8_t zoneIdx, const char* reason) {
 void relaySetOff(uint8_t zoneIdx, const char* reason) {
     if (zoneIdx >= CFG_MAX_ZONES || !s_relays[zoneIdx].configured) return;
     if (!s_relays[zoneIdx].on) return;
-    digitalWrite(s_relays[zoneIdx].pin, LOW);
+    digitalWrite(s_relays[zoneIdx].pin, RELAY_OFF_LEVEL);
     s_relays[zoneIdx].on = false;
     mqttPublishEvent(EVT_RELAY_OFF, reason);
     publishAllStates();
