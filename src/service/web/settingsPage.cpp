@@ -5,8 +5,12 @@
 #include "sensors/sensor_flow.h"
 #include "service/reboot.h"
 #include "service/dailyStats.h"
+#include "service/web/sparkline.h"
+#include "service/auth/auth.h"
 #include <Arduino.h>
 #include <Wire.h>
+#include <WiFi.h>
+#include <ESPAsyncWebServer.h>
 
 // ═══════════════════════════════════════════════════════════════
 //  HTML
@@ -142,6 +146,10 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
         <div class="field"><label>Stop misting above %</label>
           <input type="number" name="hum_max" value="%HUM_MAX%" step="1"></div>
       </div>
+      <div class="row2">
+        <div class="field"><label>Mist only if above °C</label>
+          <input type="number" name="mist_temp_low" value="%MIST_LOW_TEMP%" step="1"></div>
+      </div>
     <h3>Mist Burst Timing</h3>
       <div class="row2">
         <div class="field"><label>Burst duration (sec)</label>
@@ -197,7 +205,7 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
               color:var(--green);display:none">&#10003; Saved</span>
       </div>
       <p style="font-size:.72rem;color:var(--text-dim);margin-top:.4rem;line-height:1.4">
-        Saves daily accumulators to NVS immediately. Use before flashing to preserve today's data.
+        Saves daily accumulators and sparklines to NVS immediately. Use before flashing to preserve volatile data.
       </p>
     </div>
 
@@ -291,6 +299,10 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
   <form action="/settings/reset" method="POST"
         onsubmit="return confirm('Erase all settings and reboot?')">
     <button type="submit" class="btn btn-red">Factory Reset</button>
+  </form>
+  <form action="/spark/clear" method="POST"
+        onsubmit="return confirm('Clear sparkline data?')">
+    <button type="submit" class="btn btn-red">Clear Sparkline Data</button>
   </form>
 </div>
 
@@ -523,7 +535,18 @@ static String buildZoneCards() {
 //  PAGE HANDLER
 // ═══════════════════════════════════════════════════════════════
 static void handleSettingsGet(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     String html = FPSTR(SETTINGS_HTML);
+
+    // Detect if request came in via forwarded host
+    String deviceUrl = "";
+    if (req->hasHeader("X-Forwarded-Host")) {
+      deviceUrl = "https://" + String(req->getHeader("X-Forwarded-Host")->value().c_str());
+    } else {
+      deviceUrl = "http://" + WiFi.localIP().toString();
+      }
+    html.replace("%DEVICE_URL%", deviceUrl);
 
     html.replace("%MIN_TEMP%",  String(appCfg.minTempC, 1));
     html.replace("%MAX_TEMP%",  String(appCfg.maxTempC, 1));
@@ -539,6 +562,7 @@ static void handleSettingsGet(AsyncWebServerRequest* req) {
     html.replace("%TEMP_NIGHT_MIN%", String(appCfg.tempNightMin, 1));
     html.replace("%HUM_MIN%",        String(appCfg.humidityMin, 0));
     html.replace("%HUM_MAX%",        String(appCfg.humidityMax, 0));
+    html.replace("%MIST_LOW_TEMP%",   String(appCfg.mistTempLow));
     html.replace("%MIST_ON_S%",      String(appCfg.mistBurstOnSec));
     html.replace("%MIST_CD_M%",      String(appCfg.mistBurstCooldownMin));
     html.replace("%MIST_CAP_M%",     String(appCfg.mistDailyCapMin));
@@ -568,6 +592,8 @@ static void handleSettingsGet(AsyncWebServerRequest* req) {
 //  SAVE HANDLER
 // ═══════════════════════════════════════════════════════════════
 static void handleSettingsSave(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     auto getF = [&](const char* k, float fb) {
         return req->hasParam(k, true) ? req->getParam(k, true)->value().toFloat() : fb;
     };
@@ -588,6 +614,7 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
     appCfg.tempNightMin      = getF("temp_night_min", appCfg.tempNightMin);
     appCfg.humidityMin       = getF("hum_min",        appCfg.humidityMin);
     appCfg.humidityMax       = getF("hum_max",        appCfg.humidityMax);
+    appCfg.mistTempLow       = getF("mist_temp_low", appCfg.mistTempLow);
     appCfg.mistBurstOnSec    = (uint32_t)getF("mist_on_s", (float)appCfg.mistBurstOnSec);
     appCfg.mistBurstCooldownMin = (uint32_t)getF("mist_cd_m", (float)appCfg.mistBurstCooldownMin);
     appCfg.mistDailyCapMin   = (uint32_t)getF("mist_cap_m", (float)appCfg.mistDailyCapMin);
@@ -648,6 +675,8 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
 //  CALIBRATION ENDPOINTS
 // ═══════════════════════════════════════════════════════════════
 static void handleSoilCalDry(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     if (!req->hasParam("zone", true)) { req->send(400); return; }
     uint8_t zi = req->getParam("zone", true)->value().toInt();
     if (zi >= CFG_MAX_ZONES) { req->send(400); return; }
@@ -659,6 +688,8 @@ static void handleSoilCalDry(AsyncWebServerRequest* req) {
 }
 
 static void handleSoilCalWet(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     if (!req->hasParam("zone", true)) { req->send(400); return; }
     uint8_t zi = req->getParam("zone", true)->value().toInt();
     if (zi >= CFG_MAX_ZONES) { req->send(400); return; }
@@ -671,6 +702,8 @@ static void handleSoilCalWet(AsyncWebServerRequest* req) {
 
 // ── DS18B20 bus scan ──────────────────────────────────────────
 static void handleDS18Scan(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     uint8_t addrs[8][8];
     uint8_t found = ds18ScanBus(addrs, 8);
 
@@ -714,6 +747,8 @@ static void handleFlowCalFinish(AsyncWebServerRequest* req) {
 
 // I2C scan endpoint for debugging ------------------------------------
 static void handleI2CScan(AsyncWebServerRequest* req) {
+  if (!requireAdmin(req)) return;
+
   Wire.begin(21, 22); 
   String result = "I2C scan:\n";
     for (uint8_t addr = 1; addr < 127; addr++) {
@@ -728,13 +763,18 @@ static void handleI2CScan(AsyncWebServerRequest* req) {
 }
 
 static void handleSaveStats(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     dailyStatsSave();
+    sparkSaveToNVS();
     req->send(200, "text/plain", "saved");
 }
 
 
 // ── Factory reset ─────────────────────────────────────────────
 static void handleFactoryReset(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
     req->send(200, "text/html",
         "<html><body style='background:#0e1210;color:#f87171;font-family:monospace;"
         "display:flex;align-items:center;justify-content:center;height:100vh'>"
@@ -749,7 +789,12 @@ static void handleFactoryReset(AsyncWebServerRequest* req) {
 //  REGISTER
 // ═══════════════════════════════════════════════════════════════
 void setupSettingsHandler(AsyncWebServer& server) {
-    server.on("/settings/save",        HTTP_POST, handleSettingsSave);
+    server.on("/settings/save", HTTP_ANY, [](AsyncWebServerRequest* req) {
+      if (req->method() == HTTP_POST) {
+        handleSettingsSave(req);
+      } else {
+        req->redirect("/settings");
+      }});
     server.on("/settings/reset",       HTTP_POST, handleFactoryReset);
     server.on("/settings/soil-cal-dry",HTTP_POST, handleSoilCalDry);
     server.on("/settings/soil-cal-wet",HTTP_POST, handleSoilCalWet);

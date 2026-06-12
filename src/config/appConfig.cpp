@@ -42,6 +42,7 @@ void cfgDefaults(AppConfig& cfg) {
     cfg.tempNightMin         = 5.0f;
     cfg.humidityMin          = 45.0f;
     cfg.humidityMax          = 80.0f;
+    cfg.mistTempLow          = 18.0f;
     cfg.mistBurstOnSec       = 20;
     cfg.mistBurstCooldownMin = 3;
     cfg.mistDailyCapMin      = 60;
@@ -97,6 +98,35 @@ void cfgDefaults(AppConfig& cfg) {
     cfg.flowPin             = PIN_FLOW_METRE;
     cfg.flowPulsesPerLitre  = 450.0f; 
 
+    // Tasks — two tasks pre-populated
+    cfg.taskCount = 2;
+
+    strlcpy(cfg.tasks[0].name,  "Feed tomatoes",  sizeof(cfg.tasks[0].name));
+    strlcpy(cfg.tasks[0].id,    "feed_tomatoes",  sizeof(cfg.tasks[0].id));
+    cfg.tasks[0].intervalDays      = 14;
+    cfg.tasks[0].lastDoneEpoch     = 0;
+    cfg.tasks[0].warnDaysBeforeDue = 2;
+    cfg.tasks[0].alertLevel        = TaskAlert::ALERT_MEDIUM;
+    cfg.tasks[0].enabled           = true;
+
+    strlcpy(cfg.tasks[1].name,  "Pest inspection", sizeof(cfg.tasks[1].name));
+    strlcpy(cfg.tasks[1].id,    "pest_check",      sizeof(cfg.tasks[1].id));
+    cfg.tasks[1].intervalDays      = 7;
+    cfg.tasks[1].lastDoneEpoch     = 0;
+    cfg.tasks[1].warnDaysBeforeDue = 1;
+    cfg.tasks[1].alertLevel        = TaskAlert::ALERT_LOW;
+    cfg.tasks[1].enabled           = true;
+
+    for (uint8_t i = 2; i < CFG_MAX_TASKS; i++) {
+        strlcpy(cfg.tasks[i].name, "", sizeof(cfg.tasks[i].name));
+        strlcpy(cfg.tasks[i].id,   "", sizeof(cfg.tasks[i].id));
+        cfg.tasks[i].intervalDays      = 7;
+        cfg.tasks[i].lastDoneEpoch     = 0;
+        cfg.tasks[i].warnDaysBeforeDue = 1;
+        cfg.tasks[i].alertLevel        = TaskAlert::ALERT_LOW;
+        cfg.tasks[i].enabled           = false;
+    }
+
     cfg.configured = false;
 }
 
@@ -135,12 +165,13 @@ void cfgLoad(AppConfig& cfg) {
 
     // Environment state handling
     cfg.tempMax = prefs.getFloat("env_temp_max", cfg.tempMax);
-    cfg.tempNightMin = prefs.getFloat("env_temp_night_min", cfg.tempNightMin);
-    cfg.humidityMin = prefs.getFloat("env_humidity_min", cfg.humidityMin);
-    cfg.humidityMax = prefs.getFloat("env_humidity_max", cfg.humidityMax);
+    cfg.tempNightMin = prefs.getFloat("env_t_night", cfg.tempNightMin);
+    cfg.humidityMin = prefs.getFloat("env_hum_min", cfg.humidityMin);
+    cfg.humidityMax = prefs.getFloat("env_hum_max", cfg.humidityMax);
+    cfg.mistTempLow = prefs.getFloat("mist_temp_low", cfg.mistTempLow);
     cfg.mistBurstOnSec = prefs.getUInt("mist_burst_sec", cfg.mistBurstOnSec);
-    cfg.mistBurstCooldownMin = prefs.getUInt("mist_cooldown_min", cfg.mistBurstCooldownMin);
-    cfg.mistDailyCapMin = prefs.getUInt("mist_dailycap_min", cfg.mistDailyCapMin);
+    cfg.mistBurstCooldownMin = prefs.getUInt("mist_cd_min", cfg.mistBurstCooldownMin);
+    cfg.mistDailyCapMin = prefs.getUInt("mist_cap_min", cfg.mistDailyCapMin);
 
     // External DS18B20
     cfg.extTempEnabled = prefs.getBool("ext_en", cfg.extTempEnabled);
@@ -180,6 +211,20 @@ void cfgLoad(AppConfig& cfg) {
     cfg.autoWaterMaxCount       = prefs.getUChar("aw_max_count",  cfg.autoWaterMaxCount);
     cfg.autoWaterMaxPeriodHours = prefs.getUChar("aw_max_period", cfg.autoWaterMaxPeriodHours);
 
+    // Tasks
+    cfg.taskCount = prefs.getUChar("task_count", cfg.taskCount);
+    cfg.taskCount = min(cfg.taskCount, (uint8_t)CFG_MAX_TASKS);
+    for (uint8_t i = 0; i < CFG_MAX_TASKS; i++) {
+        char key[18];
+        snprintf(key, sizeof(key), "t%d_name", i);    prefs.getString(key, cfg.tasks[i].name, sizeof(cfg.tasks[i].name));
+        snprintf(key, sizeof(key), "t%d_id",   i);    prefs.getString(key, cfg.tasks[i].id,   sizeof(cfg.tasks[i].id));
+        snprintf(key, sizeof(key), "t%d_intv", i);    cfg.tasks[i].intervalDays      = prefs.getUShort(key, cfg.tasks[i].intervalDays);
+        snprintf(key, sizeof(key), "t%d_done", i);    cfg.tasks[i].lastDoneEpoch     = prefs.getUInt  (key, cfg.tasks[i].lastDoneEpoch);
+        snprintf(key, sizeof(key), "t%d_warn", i);    cfg.tasks[i].warnDaysBeforeDue = prefs.getUChar (key, cfg.tasks[i].warnDaysBeforeDue);
+        snprintf(key, sizeof(key), "t%d_alrt", i);    cfg.tasks[i].alertLevel        = (TaskAlert)prefs.getUChar(key, (uint8_t)cfg.tasks[i].alertLevel);
+        snprintf(key, sizeof(key), "t%d_en",   i);    cfg.tasks[i].enabled           = prefs.getBool  (key, cfg.tasks[i].enabled);
+    }
+
     cfg.configured = prefs.getBool("configured", false);
 
     prefs.end();
@@ -213,12 +258,13 @@ void cfgSave(const AppConfig& cfg) {
     prefs.putFloat("min_soil",  cfg.minSoilMoisturePct);
 
     prefs.putFloat("env_temp_max", cfg.tempMax);
-    prefs.putFloat("env_temp_night_min", cfg.tempNightMin);
-    prefs.putFloat("env_humidity_min", cfg.humidityMin);
-    prefs.putFloat("env_humidity_max", cfg.humidityMax);
+    prefs.putFloat("env_t_night", cfg.tempNightMin);
+    prefs.putFloat("env_hum_min", cfg.humidityMin);
+    prefs.putFloat("env_hum_max", cfg.humidityMax);
+    prefs.putFloat("mist_temp_low", cfg.mistTempLow);
     prefs.putUInt("mist_burst_sec", cfg.mistBurstOnSec);
-    prefs.putUInt("mist_cooldown_min", cfg.mistBurstCooldownMin);
-    prefs.putUInt("mist_dailycap_min", cfg.mistDailyCapMin);
+    prefs.putUInt("mist_cd_min", cfg.mistBurstCooldownMin);
+    prefs.putUInt("mist_cap_min", cfg.mistDailyCapMin);
 
     prefs.putBool  ("ext_en",    cfg.extTempEnabled);
     prefs.putString("ext_label", cfg.extTempLabel);
@@ -251,6 +297,19 @@ void cfgSave(const AppConfig& cfg) {
 
     prefs.putUChar("aw_max_count",  cfg.autoWaterMaxCount);
     prefs.putUChar("aw_max_period", cfg.autoWaterMaxPeriodHours);
+    
+    // Tasks
+    prefs.putUChar("task_count", cfg.taskCount);
+    for (uint8_t i = 0; i < CFG_MAX_TASKS; i++) {
+        char key[18];
+        snprintf(key, sizeof(key), "t%d_name", i); prefs.putString (key, cfg.tasks[i].name);
+        snprintf(key, sizeof(key), "t%d_id",   i); prefs.putString (key, cfg.tasks[i].id);
+        snprintf(key, sizeof(key), "t%d_intv", i); prefs.putUShort (key, cfg.tasks[i].intervalDays);
+        snprintf(key, sizeof(key), "t%d_done", i); prefs.putUInt   (key, cfg.tasks[i].lastDoneEpoch);
+        snprintf(key, sizeof(key), "t%d_warn", i); prefs.putUChar  (key, cfg.tasks[i].warnDaysBeforeDue);
+        snprintf(key, sizeof(key), "t%d_alrt", i); prefs.putUChar  (key, (uint8_t)cfg.tasks[i].alertLevel);
+        snprintf(key, sizeof(key), "t%d_en",   i); prefs.putBool   (key, cfg.tasks[i].enabled);
+    }
 
     prefs.putBool("configured", cfg.configured);
 

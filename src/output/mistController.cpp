@@ -17,6 +17,9 @@ static bool     s_burstActive    = false;
 static uint32_t s_burstStartedAt = 0;
 
 void mistControllerUpdate() {
+    uint32_t burstOnMs      = appCfg.mistBurstOnSec * 1000UL;
+    uint32_t burstCooldownMs = appCfg.mistBurstCooldownMin * 60000UL;
+    uint32_t maxDailyMistMs  = appCfg.mistDailyCapMin * 60000UL;
     GHEnvState state = envGetState();
     uint32_t   now   = millis();
 
@@ -45,7 +48,7 @@ void mistControllerUpdate() {
 
     // Hard gates — never mist if:
     if (!isnan(t_humidity) && t_humidity > appCfg.humidityMax) shouldMist = false;
-    if (!isnan(t_airTemp)  && t_airTemp  < 18.0f)              shouldMist = false;
+    if (!isnan(t_airTemp)  && t_airTemp  < appCfg.mistTempLow) shouldMist = false; 
 
     // ── Active burst management ───────────────────────────────
     if (s_burstActive) {

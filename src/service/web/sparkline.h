@@ -9,29 +9,30 @@
 #define SPARKLINE_POINTS 180
 
 struct SparkBuffer {
-    // Store in RTC memory so buffer survives OTA reboot / soft reset
-    // Declared here as plain arrays; RTC_DATA_ATTR applied in sparkline.cpp
-    float   data[SPARKLINE_POINTS];
-    uint16_t head  = 0;
-    uint16_t count = 0;
+    float*    data  = nullptr;
+    uint16_t* head  = nullptr;
+    uint16_t* count = nullptr;
 
     void push(float v) {
-        data[head] = v;                              // NAN is valid — means no reading
-        head       = (head + 1) % SPARKLINE_POINTS;
-        if (count < SPARKLINE_POINTS) count++;
+        if (!data || !head || !count) return;
+        data[*head] = v;
+        *head = (*head + 1) % SPARKLINE_POINTS;
+        if (*count < SPARKLINE_POINTS) (*count)++;
     }
 
-    // Write ordered values into out[] oldest→newest, returns count written
     uint16_t ordered(float* out, uint16_t maxLen) const {
-        uint16_t n = count < maxLen ? count : maxLen;
+        if (!data || !head || !count) return 0;
+        uint16_t n = (*count < maxLen) ? *count : maxLen;
         for (uint16_t i = 0; i < n; i++) {
-            uint16_t idx = (head - n + i + SPARKLINE_POINTS) % SPARKLINE_POINTS;
+            uint16_t idx = (*head - n + i + SPARKLINE_POINTS) % SPARKLINE_POINTS;
             out[i] = data[idx];
         }
         return n;
     }
 };
 
+// Add to sparkline.h:
+void sparkInit();
 // ─── One buffer per telemetry value ──────────────────────────
 extern SparkBuffer sparkTemp;
 extern SparkBuffer sparkHumidity;
@@ -44,3 +45,7 @@ extern SparkBuffer sparkPressure;
 // Call every syncTelemetry() — internally rate-limits to SPARK_PUSH_MS
 void sparkPush(float airTemp, float humidity, float extTemp,
                float* soilArr, uint8_t soilCount, float lux, float pressure);
+
+void sparkSaveToNVS();
+void sparkLoadFromNVS();
+void sparkClearNVS();

@@ -23,6 +23,8 @@
 #include "health/greenhouseHealth.h"
 #include "service/web/sparkline.h"
 #include "service/dailyStats.h"
+#include "service/task/taskManager.h"
+#include "service/task/taskPage.h"
 #include "health/envController.h"
 #include "output/mistController.h"
 #include "output/wateringQueue.h"
@@ -136,10 +138,7 @@ static const char* getRelayStr()  { return relayStateStr(); }
 #endif
 
 StateDescriptor states[] = {
-    { "health", TOPIC_STATE_HEALTH, getHealthStr },
-#if ENABLE_RELAY
-    { "relay",  TOPIC_STATE_RELAY,  getRelayStr  },
-#endif
+    { "health", TOPIC_STATE_HEALTH, getHealthStr }
 };
 size_t statesCount = sizeof(states) / sizeof(states[0]);
 
@@ -293,10 +292,13 @@ void setupNode() {
     initWiFi();
     setupWebHandlers(server);
     setupSettingsHandler(server);
+    setupTasksHandler(server);
     setupTime();
     dailyStatsInit();
     wateringQueueInit();
     // soilAutoWater needs no explicit init — state defaults to IDLE
+    sparkInit();
+    taskManagerInit();
 }
 
 static GreenhouseHealth prevHealth = GH_OK;
@@ -327,8 +329,11 @@ void loopNode() {
     #endif
 
     mqttPublishTelemetry();
+    mqttPublishRelayStatus();
+    
 
     dailyStatsLoop();
+    taskManagerUpdate();
 
     rebootLoopCheck();
 }

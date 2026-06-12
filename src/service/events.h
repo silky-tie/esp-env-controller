@@ -41,6 +41,12 @@ enum GHEventType {
     EVT_WIFI_LOST,
     EVT_MQTT_LOST,
 
+    // Tasks
+    EVT_TASK_DUE,
+    EVT_TASK_OVERDUE,
+    EVT_TASK_CRITICAL,
+    EVT_TASK_DONE,
+
     EVT_UNKNOWN
 };
 
@@ -70,6 +76,10 @@ inline const char* eventToString(GHEventType evt) {
         case EVT_WATERING_CAPPED:       return "watering_capped";
         case EVT_WIFI_LOST:             return "wifi_lost";
         case EVT_MQTT_LOST:             return "mqtt_lost";
+        case EVT_TASK_DUE:              return "task_due";
+        case EVT_TASK_OVERDUE:          return "task_overdue";
+        case EVT_TASK_CRITICAL:         return "task_critical";
+        case EVT_TASK_DONE:             return "task_done";
         default:                        return "unknown";
     }
 }

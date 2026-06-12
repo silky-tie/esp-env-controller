@@ -9,6 +9,7 @@
 #include "output/wateringQueue.h"
 #include "service/web/sparkline.h"
 #include "service/dailyStats.h"
+#include "service/task/taskManager.h"
 #include "health/envController.h"
 #include "output/mistController.h"
 #include <Arduino.h>
@@ -25,6 +26,60 @@ static String uptimeStr() {
     return String(h) + "h " + String(m) + "m " + String(s) + "s";
 }
 
+// ── Task summary — top 2 by priority for dashboard card ───────
+static const char* taskDotClass(TaskState s) {
+    switch (s) {
+        case TaskState::DUE:      return "dot-due";
+        case TaskState::OVERDUE:  return "dot-overdue";
+        case TaskState::CRITICAL: return "dot-critical";
+        default:                  return "dot-pending";
+    }
+}
+
+static String taskWhenStr(int32_t days) {
+    if (days < 0)  return String(-days) + "d overdue";
+    if (days == 0) return "today";
+    return "in " + String(days) + "d";
+}
+
+static String buildTaskSummary() {
+    // Collect enabled tasks, sort by state desc then days asc
+    uint8_t order[CFG_MAX_TASKS];
+    uint8_t count = 0;
+    for (uint8_t i = 0; i < appCfg.taskCount && i < CFG_MAX_TASKS; i++) {
+        if (appCfg.tasks[i].enabled) order[count++] = i;
+    }
+    for (uint8_t a = 0; a < count; a++) {
+        for (uint8_t b = a + 1; b < count; b++) {
+            TaskStatus sa = taskGetStatus(order[a]);
+            TaskStatus sb = taskGetStatus(order[b]);
+            bool swap = ((uint8_t)sb.state > (uint8_t)sa.state) ||
+                        ((uint8_t)sb.state == (uint8_t)sa.state &&
+                         sb.daysUntilDue < sa.daysUntilDue);
+            if (swap) { uint8_t t = order[a]; order[a] = order[b]; order[b] = t; }
+        }
+    }
+
+    if (!count) return "<p style='font-size:.82rem;color:var(--text-dim)'>No tasks configured</p>";
+
+    String html;
+    uint8_t shown = min(count, (uint8_t)2);
+    for (uint8_t n = 0; n < shown; n++) {
+        uint8_t    i  = order[n];
+        TaskStatus st = taskGetStatus(i);
+        html += "<div class='task-row'>"
+                "<span class='task-state-dot " + String(taskDotClass(st.state)) + "'></span>"
+                "<span class='task-name'>" + String(appCfg.tasks[i].name) + "</span>"
+                "<span class='task-when'>" + taskWhenStr(st.daysUntilDue) + "</span>"
+                "</div>";
+    }
+    if (count > 2) {
+        html += "<p style='font-size:.72rem;color:var(--text-dim);margin-top:.5rem'>"
+                + String(count - 2) + " more — <a href='/tasks' style='color:var(--text-dim)'>view all</a></p>";
+    }
+    return html;
+}
+
 // ── Build relay zone controls for dashboard ───────────────────
 static String buildRelayZones() {
     String html;
@@ -34,10 +89,29 @@ static String buildRelayZones() {
         String      zi    = String(i);
         String      name  = strlen(appCfg.zones[i].name) ? appCfg.zones[i].name : ("Zone " + String(i+1));
         // Soil reading for this zone
-        String soilVal = "—";
-        if (appCfg.zones[i].soilEnabled) {
-            soilVal = isnan(t_soilMoisture[i]) ? "—" : (String((int)t_soilMoisture[i]) + "%");
+
+        String soilCol = "";
+        if (appCfg.zones[i].role ==ZoneRole::WATER && appCfg.zones[i].soilEnabled) {
+            String soilVal = isnan(t_soilMoisture[i]) ? "-" : (String((int)t_soilMoisture[i]) + "%");
+            soilCol = "<div style='font-family:var(--mono);font-size:.85rem;color:var(--text-dim);"
+              "flex:1;text-align:center'>"
+              "<span style='font-size:.65rem;display:block;text-transform:uppercase;"
+              "letter-spacing:.08em;margin-bottom:.2rem'>Soil</span>"
+              "<span id='soil-z" + zi + "' style='color:var(--text)'>" + soilVal + "</span>"
+              "</div>";
+        } else if (appCfg.zones[i].role == ZoneRole::MIST) {
+            String humVal = isnan(t_humidity) ? "—" : (String((int)t_humidity) + "%");
+            soilCol = "<div style='font-family:var(--mono);font-size:.85rem;color:var(--text-dim);"
+              "flex:1;text-align:center'>"
+              "<span style='font-size:.65rem;display:block;text-transform:uppercase;"
+              "letter-spacing:.08em;margin-bottom:.2rem'>Humidity</span>"
+              "<span id='mist-hum-" + zi + "' style='color:var(--text)'>" + humVal + "</span>"
+              "</div>";
+        } else {
+            // GENERIC or water zone with no soil sensor — empty spacer keeps layout aligned
+            soilCol = "<div style='flex:1'></div>";
         }
+
         html += "<div style='display:flex;align-items:center;justify-content:space-between;"
                 "padding:.6rem 0;border-bottom:1px solid var(--border);gap:1rem'>"
                 "<div style='min-width:120px'>"
@@ -45,12 +119,7 @@ static String buildRelayZones() {
                 "text-transform:uppercase;letter-spacing:.08em'>" + name + "</div>"
                 "<div class='relay-status relay-" + state + "' id='relay-" + zi + "'>" + state + "</div>"
                 "</div>"
-                "<div style='font-family:var(--mono);font-size:.85rem;color:var(--text-dim);"
-                "flex:1;text-align:center'>"
-                "<span style='font-size:.65rem;display:block;text-transform:uppercase;"
-                "letter-spacing:.08em;margin-bottom:.2rem'>Soil</span>"
-                "<span id='soil-z" + zi + "' style='color:var(--text)'>" + soilVal + "</span>"
-                "</div>"
+                + soilCol +
                 "<div style='display:flex;gap:.5rem'>"
                 "<button class='btn btn-on' onclick=\"setRelay(" + zi + ",'ON')\">ON</button>"
                 "<button class='btn btn-off' onclick=\"setRelay(" + zi + ",'OFF')\">OFF</button>"
@@ -84,6 +153,7 @@ static void handleDashboard(AsyncWebServerRequest* req) {
     html.replace("%TEMP_MIN%",  String(appCfg.minTempC, 1));
     html.replace("%TEMP_MAX%",  String(appCfg.maxTempC, 1));
     html.replace("%RELAY_ZONES%", buildRelayZones());
+    html.replace("%TASK_SUMMARY%", buildTaskSummary());
 
     bool wifiOK = WiFi.status() == WL_CONNECTED;
     // RSSI → 1-3 bar level
@@ -338,4 +408,8 @@ void setupWebHandlers(AsyncWebServer& server) {
     server.on("/data",  HTTP_GET,  handleDataJson);
     server.on("/stats", HTTP_GET,  handleDailyStats);
     server.on("/config", HTTP_GET, handleConfigDump);
+    server.on("/spark/clear", HTTP_POST, [](AsyncWebServerRequest* req) {
+        sparkClearNVS();
+        req->send(200, "text/plain", "Spark NVS cleared");
+});
 }

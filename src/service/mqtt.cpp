@@ -5,6 +5,7 @@
 #include "output/relay.h"
 #include "output/wateringQueue.h"
 #include "sensors/sensor_flow.h"
+#include "service/task/taskManager.h"
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <WebSerial.h>
@@ -13,11 +14,31 @@
 static uint32_t lastPublishMs = 0;
 static float  s_lastPublishedLPM = 0;
 static uint32_t s_lastFlowPublish = 0;
+static uint32_t lastRelayPublishMs = 0;
 
 bool mqttPublishDue() {
     if (!mqttClient.connected()) return false;
     if (millis() - lastPublishMs >= MQTT_PUBLISH_INTERVAL_MS) {
         lastPublishMs = millis();
+        return true;
+    }
+    return false;
+}
+
+bool mqttRelayPublishDue() {
+    if (!mqttClient.connected()) return false;
+
+    // Use fast interval if any relay is on, slow background otherwise
+    bool anyOn = false;
+    for (uint8_t i = 0; i < appCfg.zoneCount; i++) {
+        if (relayIsOnByZone(i)) { anyOn = true; break; }
+    }
+
+    uint32_t interval = anyOn ? MQTT_RELAY_PUBLISH_INTERVAL_MS 
+                               : MQTT_RELAY_BACKGROUND_INTERVAL_MS;
+
+    if (millis() - lastRelayPublishMs >= interval) {
+        lastRelayPublishMs = millis();
         return true;
     }
     return false;
@@ -68,6 +89,30 @@ void mqttPublishTelemetry() {
     char buf[512];
     serializeJson(doc, buf, sizeof(buf));
     mqttClient.publish(TOPIC_TELEMETRY, buf, false);
+}
+
+void mqttPublishRelayStatus() {
+    if (!mqttRelayPublishDue()) return;
+
+    StaticJsonDocument<384> doc;
+
+    // ── Zones — only include enabled ones ─────────────────────
+    JsonArray zones = doc.createNestedArray("zones");
+    for (uint8_t i = 0; i < appCfg.zoneCount; i++) {
+        const ZoneConfig& z = appCfg.zones[i];
+        if (!z.soilEnabled && !z.relayEnabled) continue;  // skip fully unconfigured zones
+
+        JsonObject zobj = zones.createNestedObject();
+        zobj["id"]   = i;
+        zobj["name"] = z.name;
+
+        if (z.relayEnabled)
+            zobj["relay"] = relayStateStrByZone(i);
+    }
+
+    char buf[384];
+    serializeJson(doc, buf, sizeof(buf));
+    mqttClient.publish(TOPIC_STATE_RELAY, buf, true);
 }
 
 void mqttPublishFlow() {
@@ -185,21 +230,29 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     for (unsigned int i = 0; i < length; i++) msg += (char)payload[i];
     msg.trim();
 
-    if (strcmp(topic, TOPIC_CMD_RELAY) == 0) {
-        // Legacy simple relay command — zone 0 only
-        if (msg == "ON")  relayOn("mqtt");
-        if (msg == "OFF") relayOff("mqtt");
-    }
-    else if (strcmp(topic, TOPIC_CMD_WATER) == 0) {
+    if (strcmp(topic, TOPIC_CMD_WATER) == 0) {
         handleWaterCmd(msg);
     }
+    else if (strcmp(topic, TOPIC_CMD_TASK_DONE) == 0) {
+        // Payload: task id string e.g. "feed_tomatoes"
+        // or JSON: {"id":"feed_tomatoes"}
+        String id = msg;
+        if (msg.startsWith("{")) {
+            StaticJsonDocument<64> doc;
+            if (deserializeJson(doc, msg) == DeserializationError::Ok)
+                id = doc["id"] | "";
+        }
+        if (id.length()) taskMarkDoneById(id.c_str(), 0);
+    }
     // Add more topic handlers here as expanding functionality (e.g. config updates)
+
 }
 
 void onMqttConnected() {
     mqttClient.subscribe(TOPIC_CMD_RELAY);
     mqttClient.subscribe(TOPIC_CMD_WATER);
-    WebSerial.println("[MQTT] Subscribed to relay + water cmd");
+    mqttClient.subscribe(TOPIC_CMD_TASK_DONE);
+    WebSerial.println("[MQTT] Subscribed to relay + water + task cmds");
 }
 
 // ── Setup ─────────────────────────────────────────────────────
