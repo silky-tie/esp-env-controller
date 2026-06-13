@@ -95,6 +95,7 @@ void cfgDefaults(AppConfig& cfg) {
 
     //flow sensor
     cfg.flowEnabled         = false;
+    cfg.flowFaultsEnabled   = false;
     cfg.flowPin             = PIN_FLOW_METRE;
     cfg.flowPulsesPerLitre  = 450.0f; 
 
@@ -204,6 +205,7 @@ void cfgLoad(AppConfig& cfg) {
 
     //flow sensor
     cfg.flowEnabled        = prefs.getBool ("flow_en",  cfg.flowEnabled);
+    cfg.flowFaultsEnabled = prefs.getBool("flowFaultsEn", cfg.flowFaultsEnabled);
     cfg.flowPin            = prefs.getUChar("flow_pin", cfg.flowPin);
     cfg.flowPulsesPerLitre = prefs.getFloat("flow_ppl", cfg.flowPulsesPerLitre);
 
@@ -292,6 +294,7 @@ void cfgSave(const AppConfig& cfg) {
     }
 
     prefs.putBool ("flow_en",  cfg.flowEnabled);
+    prefs.putBool("flowFaultsEn", cfg.flowFaultsEnabled);
     prefs.putUChar("flow_pin", cfg.flowPin);
     prefs.putFloat("flow_ppl", cfg.flowPulsesPerLitre);
 

@@ -374,8 +374,9 @@ static void handleConfigDump(AsyncWebServerRequest* req){
     j += "  \"ext_temp_label\":\"" + String(appCfg.extTempLabel) + "\",\n";
 
     // - Flow Sensor -
-    j += "  \"flow_sensor_pin\":" + b(appCfg.flowPin) + ",\n";
+    j += "  \"flow_sensor_pin\":" + String(appCfg.flowPin) + ",\n";
     j += "  \"flowPulsesPerLitre\":\"" + String(appCfg.flowPulsesPerLitre) + "\",\n";
+    j += "  \"flow_faults_enabled\":" + b(appCfg.flowFaultsEnabled) + ",\n";
 
     // ── Display ───────────────────────────────────────────────
     j += "  \"spark_enabled\":"   + b(appCfg.sparkEnabled) + ",\n";

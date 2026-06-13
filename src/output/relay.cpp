@@ -57,7 +57,20 @@ bool allRelaysOff() {
     return true;
 }
 
+static void clearFlowSafetyFaults() {
+    for (uint8_t i = 0; i < CFG_MAX_ZONES; i++) {
+        s_flowFault[i] = false;
+    }
+    leakFault = false;
+}
+
 void relayLoopAll() {
+    bool flowSafetyEnabled = appCfg.flowEnabled && appCfg.flowFaultsEnabled;
+
+    if (!flowSafetyEnabled) {
+        clearFlowSafetyFaults();
+    }
+
     for (uint8_t i = 0; i < CFG_MAX_ZONES; i++) {
         if (!s_relays[i].configured || !s_relays[i].on) {
             if (s_flowFault[i]) {
@@ -74,7 +87,7 @@ void relayLoopAll() {
             mqttPublishEvent(EVT_RELAY_SAFETY_CUTOFF, nullptr);
         }
 
-        if (appCfg.flowEnabled &&
+        if (flowSafetyEnabled &&
             millis() - s_relays[i].onAt >= FLOW_CHECK_DELAY_MS) {
                 bool flowing = flowGetLPM() > FLOW_MIN_LPM;
 
@@ -96,7 +109,7 @@ void relayLoopAll() {
             }
     }
 
-    if (appCfg.flowEnabled &&
+    if (flowSafetyEnabled &&
             allRelaysOff()) {
                 float lpm = flowGetLPM();
                 bool flowing = lpm > FLOW_MIN_LPM;

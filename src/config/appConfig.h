@@ -117,6 +117,7 @@ struct AppConfig {
 
     // ── Flow sensor ──────────
     bool flowEnabled;
+    bool flowFaultsEnabled;
     uint8_t flowPin;
     float flowPulsesPerLitre;
 

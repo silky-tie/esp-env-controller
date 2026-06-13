@@ -250,6 +250,19 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
           <input type="number" id="flow-ppl" name="flow_ppl"
                 value="%FLOW_PPL%" step="0.1" min="1" max="9999"></div>
       </div>
+            <div class="subsection" style="margin-top:.85rem">
+        <div class="subhead">
+          <span class="sublabel">&#9888; Flow fault protection</span>
+          <label class="tog">
+            <input type="checkbox" name="flow_faults_en" %FLOW_FAULTS_EN%>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <p style="font-size:.72rem;color:var(--text-dim);margin-top:.4rem;line-height:1.4">
+          Stops watering on no-flow and raises leak alerts when flow is detected with all relays off.
+        </p>
+      </div>
+
       <!-- Calibration wizard -->
       <div style="margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--border)">
         <div style="font-size:.72rem;font-family:var(--mono);color:var(--text-dim);
@@ -592,6 +605,7 @@ static void handleSettingsGet(AsyncWebServerRequest* req) {
     html.replace("%EXT_LABEL%", String(appCfg.extTempLabel));
 
     html.replace("%FLOW_EN%",  appCfg.flowEnabled  ? "checked" : "");
+    html.replace("%FLOW_FAULTS_EN%", appCfg.flowFaultsEnabled ? "checked" : "");
     html.replace("%FLOW_PIN%", String(appCfg.flowPin));
     html.replace("%FLOW_PPL%", String(appCfg.flowPulsesPerLitre, 1));
 
@@ -658,6 +672,7 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
         ds18StrToAddr(extAddr.c_str(), appCfg.extTempAddr);
 
     appCfg.flowEnabled        = getBool("flow_en");
+    appCfg.flowFaultsEnabled = getBool("flow_faults_en");
     if (req->hasParam("flow_pin", true))
       appCfg.flowPin = (uint8_t)req->getParam("flow_pin",true)->value().toInt();
     if (req->hasParam("flow_ppl", true))

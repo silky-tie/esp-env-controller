@@ -168,6 +168,7 @@ void wateringQueueUpdate() {
     if (s_running) {
         // ── Flow fault check — abort if no flow after 10s ─────
         if (appCfg.flowEnabled &&
+            appCfg.flowFaultsEnabled &&
             (now - s_jobStartedAt) > 10000 &&
             !flowIsActive()) {
             abortActive("flow_fault");
