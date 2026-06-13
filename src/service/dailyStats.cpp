@@ -1,6 +1,7 @@
 #include "dailyStats.h"
 #include "mqtt.h"
 #include "output/mistController.h"
+#include "sensors/sensor_flow.h"
 #include <math.h>
 #include <Preferences.h>
 
@@ -120,7 +121,7 @@ void dailyStatsClearAccumulators() {
     
     // flow
     mistControllerDailyReset();
-    //flowResetDaily();
+    flowResetDaily();
 
     s_prefs.begin("dailystats", false);
     s_prefs.clear();
@@ -143,6 +144,8 @@ void endDayStatsCalc()
 
     s_stats.avgExtDayTempC = s_ext_dayTempCount > 0 ? s_ext_dayTempSum / s_ext_dayTempCount : NAN;
     s_stats.avgExtNightTempC = s_ext_nightTempCount > 0 ? s_ext_nightTempSum / s_ext_nightTempCount : NAN;
+
+    s_stats.waterLitres = flowGetDailyLitres();
 
     s_stats.sampleCount = s_totalSamples;
     s_stats.valid = (s_totalSamples >= (EXPECTED_SAMPLES * 0.8f));
@@ -167,7 +170,7 @@ String dailyStatsJson() {
     j += "\"max_ext_temp\":" + (s_stats.maxExtTempC <= -990.0f ? String("null") : f(s_stats.maxExtTempC)) + ",";
     j += "\"min_ext_temp\":" + (s_stats.minExtTempC >= 990.0f  ? String("null") : f(s_stats.minExtTempC)) + ",";
 
-    //j += "\"water_litres\":"   + f(s_stats.waterLitres, 2) + ",";
+    j += "\"water_litres\":"   + f(s_stats.waterLitres, 2) + ",";
     
     j += "\"samples\":"        + String(s_stats.sampleCount)    + ",";
     j += "\"valid\":"          + String(s_stats.valid ? "true" : "false");
@@ -175,7 +178,6 @@ String dailyStatsJson() {
     return j;
 }
 
-// Add to dailyStats.cpp:
 String dailyStatsLiveJson() {
     auto f = [](float v, int dp=1) -> String {
         return isnan(v) ? "null" : String(v, dp);
@@ -202,6 +204,7 @@ String dailyStatsLiveJson() {
     j += "\"avg_humidity\":"   + f(liveAvgHum, 0)           + ",";
     j += "\"daylight_hrs\":"   + f(s_daylightMins / 60.0f)  + ",";
     j += "\"sunlight_hrs\":"   + f(s_sunlightMins / 60.0f)  + ",";
+    j += "\"water_litres\":"   + f(flowGetDailyLitres(), 2) + ",";
     j += "\"samples\":"        + String(s_totalSamples)      + ",";
     j += "\"valid\":"          + String(s_totalSamples >= (EXPECTED_SAMPLES * 0.8f) ? "true" : "false");
     j += "}";
@@ -270,6 +273,7 @@ void dailyStatsSave() {
 
     s_prefs.putUChar("day",  s_accumDay);
     s_prefs.putUInt("lsms",  (uint32_t)(millis() / 1000)); // save uptime-seconds not ms
+    flowSaveToPrefs(s_prefs);
     s_prefs.end();
 }
 
@@ -312,6 +316,9 @@ void dailyStatsLoad() {
     s_ext_nightTempCount= s_prefs.getFloat("ext_ntc",  0);
     s_ext_maxTempC      = s_prefs.getFloat("ext_max",  -999.0f);
     s_ext_minTempC      = s_prefs.getFloat("ext_min",   999.0f);
+
+    flowLoadFromPrefs(s_prefs);
+
     s_accumDay      = savedDay;
     s_prefs.end();
 
