@@ -1,6 +1,7 @@
 #include "sensor_flow.h"
 #include "config/pins.h"
 #include "config/appConfig.h"
+#include <Preferences.h>
 
 static volatile uint32_t s_pulseCount = 0;
 
@@ -21,7 +22,7 @@ static uint32_t s_calStartPulses    = 0;
 
 void flowSetup(uint8_t pin, float pulsesPerLitre) {
     s_pulsesPerLitre = pulsesPerLitre;
-    pinMode(pin, INPUT_PULLUP);
+    pinMode(pin, INPUT);
     attachInterrupt(digitalPinToInterrupt(pin), flowISR, RISING);
     Serial.println("[Flow] Meter on pin " + String(pin));
 }
@@ -55,7 +56,21 @@ float flowGetLPM() {return s_lpm;}
 float flowGetTotalLitres() {return s_totalLitres;}
 float flowGetDailyLitres() {return s_dailyLitres;}
 void flowResetDaily() {s_dailyLitres = 0.0f;}
+void flowResetTotals() {
+    s_totalLitres = 0.0f;
+    s_dailyLitres = 0.0f;
+}
 bool flowIsActive() {return s_lpm > 0.05f; }
+
+void flowSaveToPrefs(Preferences& prefs) {
+    prefs.putFloat("flow_tot_l", s_totalLitres);
+    prefs.putFloat("flow_day_l", s_dailyLitres);
+}
+
+void flowLoadFromPrefs(Preferences& prefs) {
+    s_totalLitres = prefs.getFloat("flow_tot_l", 0.0f);
+    s_dailyLitres = prefs.getFloat("flow_day_l", 0.0f);
+}
 
 // Calibration
 void flowCalStart() {

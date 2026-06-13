@@ -285,26 +285,41 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
     <h3>Watering Zones</h3>
     %ZONE_CARDS%
 
-    <div class="btn-row">
+    <!-- ── Settings actions ── -->
+    <h3>Actions</h3>
+
+    <div style="display:flex;flex-direction:column;gap:.75rem;align-items:flex-start">
       <button type="submit" class="btn btn-green">Save Settings</button>
+      <div id="save-msg">&#10003; Saved to device memory</div>
     </div>
-    <div id="save-msg">&#10003; Saved to device memory</div>
   </form>
 
-  <!-- ── Factory reset (outside main form) ── -->
-  <h3 style="color:var(--red);border-color:#3a2020;margin-top:3rem;">Factory Reset</h3>
+  <!-- ── Maintenance actions outside main settings form ── -->
+  <div style="display:flex;flex-direction:column;gap:.75rem;align-items:flex-start;margin-top:.75rem">
+    <form action="/spark/clear" method="POST"
+          onsubmit="return confirm('Clear sparkline data?')">
+      <button type="submit" class="btn btn-amber">Clear Sparkline Data</button>
+    </form>
+
+    <form action="/settings/flow-reset-totals" method="POST"
+          onsubmit="return confirm('Reset total and daily water litres?')">
+      <button type="submit" class="btn btn-amber">Reset Water Totals</button>
+    </form>
+  </div>
+
+  <!-- ── Danger zone ── -->
+  <h3 style="color:var(--red);border-color:#3a2020;margin-top:3rem;">Danger Zone</h3>
   <p style="font-size:.82rem;color:var(--text-dim);margin-bottom:1rem;line-height:1.5">
-    Clears all settings including WiFi credentials. Device reboots into setup mode.
+    Factory reset clears all settings including WiFi credentials. Device reboots into setup mode.
   </p>
-  <form action="/settings/reset" method="POST"
-        onsubmit="return confirm('Erase all settings and reboot?')">
-    <button type="submit" class="btn btn-red">Factory Reset</button>
-  </form>
-  <form action="/spark/clear" method="POST"
-        onsubmit="return confirm('Clear sparkline data?')">
-    <button type="submit" class="btn btn-red">Clear Sparkline Data</button>
-  </form>
-</div>
+
+  <div style="display:flex;flex-direction:column;gap:.75rem;align-items:flex-start">
+    <form action="/settings/reset" method="POST"
+          onsubmit="return confirm('Erase all settings and reboot?')">
+      <button type="submit" class="btn btn-red">Factory Reset</button>
+    </form>
+  </div>
+       
 
 <script>
 // ── AJAX save ─────────────────────────────────────────────────
@@ -500,6 +515,7 @@ static String buildZoneCards() {
         html += "<p style='font-size:.72rem;color:var(--text-dim);margin-top:.6rem;line-height:1.4'>"
                 "Hold sensor in dry air &rarr; Mark Dry. Submerge in water &rarr; Mark Wet.</p>";
         html += "</div>"; // calibration
+        html += "</div>"; // subsection soil
         // ── Auto-water subsection (WATER zones only) ──────────
         if (z.role == ZoneRole::WATER) {
             html += "<div class='subsection'>";
@@ -770,6 +786,16 @@ static void handleSaveStats(AsyncWebServerRequest* req) {
     req->send(200, "text/plain", "saved");
 }
 
+static void handleFlowResetTotals(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
+    flowResetTotals();
+    dailyStatsSave();
+
+    req->send(200, "text/plain", "Flow totals reset");
+}
+
+
 
 // ── Factory reset ─────────────────────────────────────────────
 static void handleFactoryReset(AsyncWebServerRequest* req) {
@@ -804,6 +830,7 @@ void setupSettingsHandler(AsyncWebServer& server) {
     server.on("/settings/ds18-scan",   HTTP_GET,  handleDS18Scan);
     server.on("/settings/i2c-scan", HTTP_GET, handleI2CScan);
     server.on("/settings/save-stats", HTTP_POST, handleSaveStats);
+    server.on("/settings/flow-reset-totals", HTTP_POST, handleFlowResetTotals);
 
     server.on("/settings",             HTTP_GET,  handleSettingsGet);
 }
