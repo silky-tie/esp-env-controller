@@ -41,6 +41,11 @@ static void publishJobEvent(GHEventType evt, uint8_t zone, const char* detail) {
 static void startNextJob() {
     if (s_qCount == 0) return;
 
+    if (relayPauseActive()) {
+        Serial.println("[WQ] Waiting — watering/mist pause active");
+        return;
+    }
+
     WateringJob& job = s_queue[s_qHead];
 
     // ── Safety: refuse if any relay already on ────────────────

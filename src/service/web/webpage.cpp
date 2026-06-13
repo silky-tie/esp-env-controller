@@ -203,6 +203,13 @@ static void handleRelayPost(AsyncWebServerRequest* req) {
     req->send(200, "text/plain", relayStateStrByZone(zone));
 }
 
+    // ── Adds safety pause ───────────────────────────────────────────────
+static void handleRelayPausePost(AsyncWebServerRequest* req) {
+    const uint32_t DEFAULT_PAUSE_MS = 15UL * 60UL * 1000UL;
+    relayPauseWateringMist(DEFAULT_PAUSE_MS);
+    req->send(200, "application/json", "{\"ok\":true}");
+}
+
 // ── GET /data ─────────────────────────────────────────────────
 static void handleDataJson(AsyncWebServerRequest* req) {
     // Build relay states array
@@ -222,6 +229,9 @@ static void handleDataJson(AsyncWebServerRequest* req) {
     json += "\"lux_level\":\"" + String(luxLevelStr((LuxLevel)t_luxLevel)) + "\",";
     json += "\"soil\":"      + (isnan(t_soilMoisture[0]) ? String("null") : String(t_soilMoisture[0], 0)) + ",";
     json += "\"relay\":"     + relays + ",";
+    json += "\"relay_pause_active\":" + String(relayPauseActive() ? "true" : "false") + ",";
+    json += "\"relay_pause_remaining_s\":" + String(relayPauseRemainingMs() / 1000UL) + ",";
+
     json += "\"health\":\""  + String(ghHealthStr(greenhouseHealth)) + "\",";
 
     json += "\"env_state\":\"" + String(envStateStr(envGetState())) + "\",";
@@ -415,6 +425,7 @@ void setupWebHandlers(AsyncWebServer& server) {
     server.on("/data",  HTTP_GET,  handleDataJson);
     server.on("/stats", HTTP_GET,  handleDailyStats);
     server.on("/config", HTTP_GET, handleConfigDump);
+    server.on("/entry-pause", HTTP_POST, handleRelayPausePost);
     server.on("/spark/clear", HTTP_POST, [](AsyncWebServerRequest* req) {
         sparkClearNVS();
         req->send(200, "text/plain", "Spark NVS cleared");

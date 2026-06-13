@@ -258,6 +258,21 @@ const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
     </div>
   </div>
 
+    <!-- Greenhouse entry pause -->
+  <div class="card" id="relay-pause-card">
+    <div class="card-label">Greenhouse Entry</div>
+    <div class="card-inner">
+      <div class="card-text">
+        <div class="card-value" style="font-size:1.15rem" id="relay-pause-state">Ready</div>
+        <div class="card-sub" id="relay-pause-sub">Watering and misting allowed</div>
+        <div style="margin-top:.9rem">
+          <button class="btn btn-off" onclick="pauseWateringMist()">Pause 15 min</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
   <!-- Relay zones — dynamically built server-side -->
   <div class="card card-relay">
     <div class="card-label">Watering Control</div>
@@ -322,6 +337,13 @@ function setRelay(zone, state) {
     if (el) { el.textContent = s; el.className = 'relay-status relay-' + s; }
   });
 }
+
+function pauseWateringMist() {
+  fetch('/entry-pause', {method:'POST'})
+    .then(r => r.json())
+    .then(() => refreshData());
+}
+
  
 // ── Live refresh ──────────────────────────────────────────────
 function refreshData() {
@@ -333,6 +355,33 @@ function refreshData() {
     setVal('soil',      d.soil);
     setVal('light', d.lux);
     setVal('water-daily', d.water_daily_l);
+
+    if (d.relay_pause_active !== undefined) {
+      const stateEl = document.getElementById('relay-pause-state');
+      const subEl = document.getElementById('relay-pause-sub');
+
+      if (d.relay_pause_active) {
+        const sec = d.relay_pause_remaining_s || 0;
+        const min = Math.floor(sec / 60);
+        const rem = sec % 60;
+        if (stateEl) {
+          stateEl.textContent = 'Watering paused';
+          stateEl.style.color = 'var(--amber)';
+        }
+        if (subEl) {
+          subEl.textContent = 'Watering/misting blocked for ' + min + 'm ' + rem + 's';
+        }
+      } else {
+        if (stateEl) {
+          stateEl.textContent = 'Watering armed';
+          stateEl.style.color = 'var(--green)';
+        }
+        if (subEl) {
+          subEl.textContent = 'Watering and misting allowed';
+        }
+      }
+    }
+
 
     const flowEl = document.getElementById('flow-lpm');
     if (flowEl) flowEl.textContent = (d.flow_lpm === null || d.flow_lpm === undefined) ? '—' : d.flow_lpm;
