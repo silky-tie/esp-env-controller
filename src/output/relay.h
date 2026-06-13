@@ -19,6 +19,7 @@ bool        relayLeakFault();
 bool        relayFlowFault(uint8_t zoneIdx);
 
 void relayPauseWateringMist(uint32_t durationMS);
+void relayPauseWateringMistDefault();
 bool relayPauseActive();
 uint32_t relayPauseRemainingMs();
 

@@ -100,6 +100,7 @@ struct AppConfig {
     uint32_t mistBurstOnSec;
     uint32_t mistBurstCooldownMin;
     uint32_t mistDailyCapMin;
+    uint16_t entryPauseMinutes;
 
     // ── External DS18B20 (outside air temp) ──────────
     bool     extTempEnabled;

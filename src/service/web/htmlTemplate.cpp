@@ -266,7 +266,7 @@ const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
         <div class="card-value" style="font-size:1.15rem" id="relay-pause-state">Ready</div>
         <div class="card-sub" id="relay-pause-sub">Watering and misting allowed</div>
         <div style="margin-top:.9rem">
-          <button class="btn btn-off" onclick="pauseWateringMist()">Pause 15 min</button>
+          <button class="btn btn-off" onclick="pauseWateringMist()" id="relay-pause-btn">Pause</button>
         </div>
       </div>
     </div>
@@ -359,6 +359,11 @@ function refreshData() {
     if (d.relay_pause_active !== undefined) {
       const stateEl = document.getElementById('relay-pause-state');
       const subEl = document.getElementById('relay-pause-sub');
+      const btnEl = document.getElementById('relay-pause-btn');
+
+      if (btnEl && d.relay_pause_minutes !== undefined) {
+        btnEl.textContent = 'Pause ' + d.relay_pause_minutes + ' min';
+      }
 
       if (d.relay_pause_active) {
         const sec = d.relay_pause_remaining_s || 0;

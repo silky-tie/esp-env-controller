@@ -46,6 +46,7 @@ void cfgDefaults(AppConfig& cfg) {
     cfg.mistBurstOnSec       = 20;
     cfg.mistBurstCooldownMin = 3;
     cfg.mistDailyCapMin      = 60;
+    cfg.entryPauseMinutes    = 15;
 
     // External DS18B20
     cfg.extTempEnabled = false;
@@ -173,6 +174,7 @@ void cfgLoad(AppConfig& cfg) {
     cfg.mistBurstOnSec = prefs.getUInt("mist_burst_sec", cfg.mistBurstOnSec);
     cfg.mistBurstCooldownMin = prefs.getUInt("mist_cd_min", cfg.mistBurstCooldownMin);
     cfg.mistDailyCapMin = prefs.getUInt("mist_cap_min", cfg.mistDailyCapMin);
+    cfg.entryPauseMinutes = prefs.getUShort("entryPauseMin", cfg.entryPauseMinutes);
 
     // External DS18B20
     cfg.extTempEnabled = prefs.getBool("ext_en", cfg.extTempEnabled);
@@ -267,6 +269,7 @@ void cfgSave(const AppConfig& cfg) {
     prefs.putUInt("mist_burst_sec", cfg.mistBurstOnSec);
     prefs.putUInt("mist_cd_min", cfg.mistBurstCooldownMin);
     prefs.putUInt("mist_cap_min", cfg.mistDailyCapMin);
+    prefs.putUShort("entryPauseMin", cfg.entryPauseMinutes);
 
     prefs.putBool  ("ext_en",    cfg.extTempEnabled);
     prefs.putString("ext_label", cfg.extTempLabel);

@@ -171,6 +171,23 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
       Limits automatic soil-triggered watering. Manual triggers from web or LCD are never counted.
       </p>
 
+    <h3>Greenhouse Entry Watering Pause</h3>
+      <div class="row2">
+        <div class="field">
+          <label>Pause duration (min)</label>
+          <input type="number" name="entry_pause_min" value="%ENTRY_PAUSE_MIN%" min="1" max="30">
+        </div>
+        <div class="field">
+          <label>Applies to</label>
+          <input type="text" value="Water + mist relays" disabled>
+        </div>
+      </div>
+      <p style="font-size:.72rem;color:var(--text-dim);margin-top:.4rem;line-height:1.4">
+        Dashboard pause button blocks new watering and misting relay starts.
+      </p>
+
+
+
     <h3>MQTT</h3>
     <div class="field"><label>Broker IP</label>
       <input type="text" name="mqtt_host" value="%MQTT_HOST%" maxlength="64"></div>
@@ -595,6 +612,7 @@ static void handleSettingsGet(AsyncWebServerRequest* req) {
     html.replace("%MIST_ON_S%",      String(appCfg.mistBurstOnSec));
     html.replace("%MIST_CD_M%",      String(appCfg.mistBurstCooldownMin));
     html.replace("%MIST_CAP_M%",     String(appCfg.mistDailyCapMin));
+    html.replace("%ENTRY_PAUSE_MIN%", String(appCfg.entryPauseMinutes));
 
     html.replace("%AW_MAX_COUNT%",  String(appCfg.autoWaterMaxCount));
     html.replace("%AW_MAX_PERIOD%", String(appCfg.autoWaterMaxPeriodHours));
@@ -648,6 +666,7 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
     appCfg.mistBurstOnSec    = (uint32_t)getF("mist_on_s", (float)appCfg.mistBurstOnSec);
     appCfg.mistBurstCooldownMin = (uint32_t)getF("mist_cd_m", (float)appCfg.mistBurstCooldownMin);
     appCfg.mistDailyCapMin   = (uint32_t)getF("mist_cap_m", (float)appCfg.mistDailyCapMin);
+    appCfg.entryPauseMinutes = (uint16_t)getF("entry_pause_min", appCfg.entryPauseMinutes);
 
     appCfg.autoWaterMaxCount       = (uint8_t)getF("aw_max_count",  appCfg.autoWaterMaxCount);
     appCfg.autoWaterMaxPeriodHours = (uint8_t)getF("aw_max_period", appCfg.autoWaterMaxPeriodHours);

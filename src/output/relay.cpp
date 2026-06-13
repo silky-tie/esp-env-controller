@@ -152,6 +152,14 @@ const char* relayStateStrByZone(uint8_t zoneIdx) {
 bool relayLeakFault()               { return leakFault; }
 bool relayFlowFault(uint8_t zoneIdx){ return zoneIdx < CFG_MAX_ZONES && s_flowFault[zoneIdx]; }
 
+void relayPauseWateringMistDefault() {
+    uint32_t mins = appCfg.entryPauseMinutes;
+    if (mins < 1) mins = 15;
+    if (mins > 240) mins = 240;
+
+    relayPauseWateringMist(mins * 60UL * 1000UL);
+}
+
 void relayPauseWateringMist(uint32_t durationMs) {
     s_pauseUntilMs = millis() + durationMs;
     mqttPublishEvent(EVT_RELAY_OFF, "watering_mist_pause");

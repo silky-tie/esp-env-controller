@@ -205,8 +205,7 @@ static void handleRelayPost(AsyncWebServerRequest* req) {
 
     // ── Adds safety pause ───────────────────────────────────────────────
 static void handleRelayPausePost(AsyncWebServerRequest* req) {
-    const uint32_t DEFAULT_PAUSE_MS = 15UL * 60UL * 1000UL;
-    relayPauseWateringMist(DEFAULT_PAUSE_MS);
+    relayPauseWateringMistDefault();
     req->send(200, "application/json", "{\"ok\":true}");
 }
 
@@ -378,6 +377,7 @@ static void handleConfigDump(AsyncWebServerRequest* req){
     j += "  \"mist_burst_on_s\":"      + String(appCfg.mistBurstOnSec)       + ",\n";
     j += "  \"mist_cooldown_min\":"    + String(appCfg.mistBurstCooldownMin)  + ",\n";
     j += "  \"mist_daily_cap_min\":"   + String(appCfg.mistDailyCapMin)       + ",\n";
+    j += "  \"relay_pause_minutes\":"  + String(appCfg.entryPauseMinutes) + ",\n";
 
     // ── External sensor ───────────────────────────────────────
     j += "  \"ext_temp_enabled\":" + b(appCfg.extTempEnabled) + ",\n";
