@@ -5,6 +5,7 @@
 #include "config/nodeConfig.h"
 #include "health/greenhouseHealth.h"
 #include "sensors/sensor_BH1750.h"
+#include "sensors/sensor_flow.h"
 #include "output/relay.h"
 #include "output/wateringQueue.h"
 #include "service/web/sparkline.h"
@@ -155,6 +156,9 @@ static void handleDashboard(AsyncWebServerRequest* req) {
     html.replace("%RELAY_ZONES%", buildRelayZones());
     html.replace("%TASK_SUMMARY%", buildTaskSummary());
 
+    html.replace("%FLOW_LPM%",       fmtFloat(flowGetLPM(), 2));
+    html.replace("%WATER_DAILY_L%",  fmtFloat(flowGetDailyLitres(), 2));
+
     bool wifiOK = WiFi.status() == WL_CONNECTED;
     // RSSI → 1-3 bar level
     int rssi = wifiOK ? WiFi.RSSI() : 0;
@@ -216,13 +220,14 @@ static void handleDataJson(AsyncWebServerRequest* req) {
     json += "\"ext_temp\":"  + (isnan(t_extTemp)      ? String("null") : String(t_extTemp, 1))  + ",";
     json += "\"lux\":"       + (isnan(t_lux)          ? String("null") : String(t_lux, 0))       + ",";
     json += "\"lux_level\":\"" + String(luxLevelStr((LuxLevel)t_luxLevel)) + "\",";
-    json += "\"lux\":"         + (isnan(t_lux) ? String("null") : String(t_lux, 0)) + ",";
     json += "\"soil\":"      + (isnan(t_soilMoisture[0]) ? String("null") : String(t_soilMoisture[0], 0)) + ",";
     json += "\"relay\":"     + relays + ",";
     json += "\"health\":\""  + String(ghHealthStr(greenhouseHealth)) + "\",";
 
     json += "\"env_state\":\"" + String(envStateStr(envGetState())) + "\",";
-    
+
+    json += "\"flow_lpm\":" + String(flowGetLPM(), 2) + ",";
+    json += "\"water_daily_l\":" + String(flowGetDailyLitres(), 2) + ",";    
 
     json += "\"faults\":{";
     json += "\"temp\":{\"active\":" + String(faultAirTemp.active ? "true":"false");
@@ -242,8 +247,9 @@ static void handleDataJson(AsyncWebServerRequest* req) {
         json += ",\"detail\":\"" + String(soilFaults[i].detail) + "\"";
         json += ",\"zone\":" + String(i) + "}";
         }
-    json += ",\"leak\":{\"active\":" + String(relayLeakFault() ? "true" : "false") + "}";
-    json += "]},";
+        json += "],";
+    json += "\"leak\":{\"active\":" + String(relayLeakFault() ? "true" : "false") + "}";
+    json += "},";
 
 
 

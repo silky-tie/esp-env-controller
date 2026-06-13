@@ -245,6 +245,19 @@ const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
     </div>
   </div>
 
+    <!-- Water usage -->
+  <div class="card">
+    <div class="card-label">Water Usage</div>
+    <div class="card-inner">
+      <div class="card-text">
+        <div class="card-value" id="water-daily">%WATER_DAILY_L%<span class="unit">L</span></div>
+        <div class="card-sub">
+          Flow now: <span id="flow-lpm">%FLOW_LPM%</span> L/min
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Relay zones — dynamically built server-side -->
   <div class="card card-relay">
     <div class="card-label">Watering Control</div>
@@ -319,6 +332,11 @@ function refreshData() {
     setVal('ext-temp',  d.ext_temp);
     setVal('soil',      d.soil);
     setVal('light', d.lux);
+    setVal('water-daily', d.water_daily_l);
+
+    const flowEl = document.getElementById('flow-lpm');
+    if (flowEl) flowEl.textContent = (d.flow_lpm === null || d.flow_lpm === undefined) ? '—' : d.flow_lpm;
+
     if (d.lux_level) {
       const icon = document.getElementById('lux-icon');
       const lbl  = document.getElementById('lux-label');
