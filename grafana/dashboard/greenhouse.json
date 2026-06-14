@@ -1800,9 +1800,6 @@
             },
             "insertNulls": false,
             "lineInterpolation": "stepBefore",
-            "lineStyle": {
-              "fill": "solid"
-            },
             "lineWidth": 2,
             "pointSize": 5,
             "scaleDistribution": {
@@ -1824,14 +1821,56 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-green",
+                "color": "dark-blue",
                 "value": 0
+              },
+              {
+                "color": "dark-blue",
+                "value": -100
+              },
+              {
+                "color": "#EAB839",
+                "value": 0
+              },
+              {
+                "color": "dark-red",
+                "value": 100
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "max_ext_temp {device=\"ESP32\", location=\"greenhouse\", node=\"greenhouse-node01\", valid=\"true\"}"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
               }
             ]
           },
-          "unit": "percent"
-        },
-        "overrides": []
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "min_ext_temp {device=\"ESP32\", location=\"greenhouse\", node=\"greenhouse-node01\", valid=\"true\"}"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 6,
@@ -1839,7 +1878,7 @@
         "x": 10,
         "y": 49
       },
-      "id": 111,
+      "id": 112,
       "options": {
         "legend": {
           "calcs": [],
@@ -1856,12 +1895,12 @@
       "pluginVersion": "12.2.0",
       "targets": [
         {
-          "query": "from(bucket: \"greenhouse\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"greenhouse_dailyStats\")\n  |> filter(fn: (r) => r._field == \"avg_humidity\")\n  |> filter(fn: (r) => r.valid == \"true\")",
+          "query": "from(bucket: \"greenhouse\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"greenhouse_dailyStats\")\n  |> filter(fn: (r) => r._field == \"max_ext_temp\" or r._field == \"min_ext_temp\")\n  |> filter(fn: (r) => r.valid == \"true\")",
           "refId": "A"
         }
       ],
       "timeFrom": "14d",
-      "title": "Humidity",
+      "title": "Max/Min",
       "type": "timeseries"
     },
     {
@@ -2138,6 +2177,98 @@
             },
             "insertNulls": false,
             "lineInterpolation": "stepBefore",
+            "lineStyle": {
+              "fill": "solid"
+            },
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "dark-green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 7,
+        "x": 3,
+        "y": 55
+      },
+      "id": 111,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "12.2.0",
+      "targets": [
+        {
+          "query": "from(bucket: \"greenhouse\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"greenhouse_dailyStats\")\n  |> filter(fn: (r) => r._field == \"avg_humidity\")\n  |> filter(fn: (r) => r.valid == \"true\")",
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "14d",
+      "title": "Humidity",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dezrnri9w7j0gd"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 9,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "stepBefore",
             "lineWidth": 2,
             "pointSize": 5,
             "scaleDistribution": {
@@ -2175,19 +2306,20 @@
                 "value": 100
               }
             ]
-          }
+          },
+          "unit": "percent"
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "max_ext_temp {device=\"ESP32\", location=\"greenhouse\", node=\"greenhouse-node01\", valid=\"true\"}"
+              "options": "max_humidity {device=\"ESP32\", location=\"greenhouse\", node=\"greenhouse-node01\"}"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "red",
+                  "fixedColor": "dark-green",
                   "mode": "fixed"
                 }
               }
@@ -2196,13 +2328,13 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "min_ext_temp {device=\"ESP32\", location=\"greenhouse\", node=\"greenhouse-node01\", valid=\"true\"}"
+              "options": "min_humidity {device=\"ESP32\", location=\"greenhouse\", node=\"greenhouse-node01\"}"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "blue",
+                  "fixedColor": "super-light-green",
                   "mode": "fixed"
                 }
               }
@@ -2213,10 +2345,10 @@
       "gridPos": {
         "h": 6,
         "w": 7,
-        "x": 3,
+        "x": 10,
         "y": 55
       },
-      "id": 112,
+      "id": 122,
       "options": {
         "legend": {
           "calcs": [],
@@ -2233,13 +2365,76 @@
       "pluginVersion": "12.2.0",
       "targets": [
         {
-          "query": "from(bucket: \"greenhouse\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"greenhouse_dailyStats\")\n  |> filter(fn: (r) => r._field == \"max_ext_temp\" or r._field == \"min_ext_temp\")\n  |> filter(fn: (r) => r.valid == \"true\")",
+          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"Europe/London\")\n\nhum =\n  from(bucket: \"greenhouse\")\n    |> range(start: -30d)\n    |> filter(fn: (r) => r._measurement == \"greenhouse\")\n    |> filter(fn: (r) => r._field == \"humidity\")\n\nmaxHum =\n  hum\n    |> aggregateWindow(every: 1d, fn: max, createEmpty: false)\n    |> map(fn: (r) => ({ r with _field: \"max_humidity\" }))\n\nminHum =\n  hum\n    |> aggregateWindow(every: 1d, fn: min, createEmpty: false)\n    |> map(fn: (r) => ({ r with _field: \"min_humidity\" }))\n\nunion(tables: [maxHum, minHum])\n  |> yield(name: \"daily_humidity_range\")\n",
           "refId": "A"
         }
       ],
       "timeFrom": "14d",
       "title": "Max/Min",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dezrnri9w7j0gd"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "semi-dark-purple",
+            "mode": "fixed"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 3,
+        "x": 0,
+        "y": 58
+      },
+      "id": 110,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.2.0",
+      "targets": [
+        {
+          "query": "from(bucket: \"greenhouse\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"greenhouse_dailyStats\")\n  |> filter(fn: (r) => r._field == \"avg_ext_night_temp\")\n  |> filter(fn: (r) => r.valid == \"true\")\n  |> last()",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg Ext Night Temp",
+      "transparent": true,
+      "type": "stat"
     },
     {
       "datasource": {
@@ -2305,8 +2500,8 @@
       "gridPos": {
         "h": 6,
         "w": 7,
-        "x": 10,
-        "y": 55
+        "x": 3,
+        "y": 61
       },
       "id": 119,
       "options": {
@@ -2397,8 +2592,8 @@
       "gridPos": {
         "h": 6,
         "w": 7,
-        "x": 17,
-        "y": 55
+        "x": 10,
+        "y": 61
       },
       "id": 120,
       "options": {
@@ -2424,69 +2619,6 @@
       "timeFrom": "14d",
       "title": "Water YTD",
       "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "influxdb",
-        "uid": "dezrnri9w7j0gd"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "fixedColor": "semi-dark-purple",
-            "mode": "fixed"
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": 0
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 3,
-        "w": 3,
-        "x": 0,
-        "y": 58
-      },
-      "id": 110,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "percentChangeColorMode": "standard",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showPercentChange": false,
-        "textMode": "auto",
-        "wideLayout": true
-      },
-      "pluginVersion": "12.2.0",
-      "targets": [
-        {
-          "query": "from(bucket: \"greenhouse\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"greenhouse_dailyStats\")\n  |> filter(fn: (r) => r._field == \"avg_ext_night_temp\")\n  |> filter(fn: (r) => r.valid == \"true\")\n  |> last()",
-          "refId": "A"
-        }
-      ],
-      "title": "Avg Ext Night Temp",
-      "transparent": true,
-      "type": "stat"
     }
   ],
   "preload": false,
@@ -2524,12 +2656,12 @@
     ]
   },
   "time": {
-    "from": "now-12h",
+    "from": "now-1y",
     "to": "now"
   },
   "timepicker": {},
   "timezone": "browser",
   "title": "ESP-Botanic — Greenhouse",
   "uid": "espbotanic-v1",
-  "version": 96
+  "version": 97
 }
