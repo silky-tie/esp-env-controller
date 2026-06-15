@@ -2,6 +2,7 @@
 #include "config/appConfig.h"
 #include "sensors/sensor_DS18B20.h"
 #include "sensors/sensor_soil.h"
+#include "sensors/sensor_flow.h"
 #include "service/reboot.h"
 #include "service/dailyStats.h"
 #include "service/web/sparkline.h"
@@ -158,6 +159,34 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
       </div>
       <div class="field" style="max-width:160px"><label>Daily cap (min)</label>
         <input type="number" name="mist_cap_m" value="%MIST_CAP_M%" min="10" max="240"></div>
+    
+    <h3>Auto-Water Safety Cap</h3>
+      <div class="row2">
+        <div class="field"><label>Max auto triggers</label>
+        <input type="number" name="aw_max_count" value="%AW_MAX_COUNT%" min="1" max="6"></div>
+        <div class="field"><label>Per (hours)</label>
+        <input type="number" name="aw_max_period" value="%AW_MAX_PERIOD%" min="1" max="24"></div>
+        </div>
+      <p style="font-size:.72rem;color:var(--text-dim);margin-top:.4rem;line-height:1.4">
+      Limits automatic soil-triggered watering. Manual triggers from web or LCD are never counted.
+      </p>
+
+    <h3>Greenhouse Entry Watering Pause</h3>
+      <div class="row2">
+        <div class="field">
+          <label>Pause duration (min)</label>
+          <input type="number" name="entry_pause_min" value="%ENTRY_PAUSE_MIN%" min="1" max="30">
+        </div>
+        <div class="field">
+          <label>Applies to</label>
+          <input type="text" value="Water + mist relays" disabled>
+        </div>
+      </div>
+      <p style="font-size:.72rem;color:var(--text-dim);margin-top:.4rem;line-height:1.4">
+        Dashboard pause button blocks new watering and misting relay starts.
+      </p>
+
+
 
     <h3>MQTT</h3>
     <div class="field"><label>Broker IP</label>
@@ -221,30 +250,106 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
       <div class="ds18-found" id="ds18-results"></div>
     </div>
 
+    <!-- ── Flow Meter ── -->
+    <h3>Flow Meter</h3>
+    <div class="subsection">
+      <div class="subhead">
+        <span class="sublabel">&#128167; Water Flow Sensor</span>
+        <label class="tog">
+          <input type="checkbox" name="flow_en" %FLOW_EN%>
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="row2">
+        <div class="field"><label>GPIO Pin</label>
+          <input type="number" name="flow_pin" value="%FLOW_PIN%" min="0" max="39"></div>
+        <div class="field"><label>Pulses / Litre</label>
+          <input type="number" id="flow-ppl" name="flow_ppl"
+                value="%FLOW_PPL%" step="0.1" min="1" max="9999"></div>
+      </div>
+            <div class="subsection" style="margin-top:.85rem">
+        <div class="subhead">
+          <span class="sublabel">&#9888; Flow fault protection</span>
+          <label class="tog">
+            <input type="checkbox" name="flow_faults_en" %FLOW_FAULTS_EN%>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <p style="font-size:.72rem;color:var(--text-dim);margin-top:.4rem;line-height:1.4">
+          Stops watering on no-flow and raises leak alerts when flow is detected with all relays off.
+        </p>
+      </div>
+
+      <!-- Calibration wizard -->
+      <div style="margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--border)">
+        <div style="font-size:.72rem;font-family:var(--mono);color:var(--text-dim);
+                    text-transform:uppercase;letter-spacing:.08em;margin-bottom:.6rem">
+          Calibration
+        </div>
+        <p style="font-size:.72rem;color:var(--text-dim);margin-bottom:.75rem;line-height:1.5">
+          Hold a measuring jug under the outlet. Click Start, run a known volume,
+          then enter the amount and click Finish.
+        </p>
+        <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
+          <button type="button" class="btn btn-outline btn-sm" onclick="flowCalStart()">
+            Start Cal</button>
+          <span id="flow-cal-pulses" style="font-family:var(--mono);font-size:.78rem;
+                color:var(--text-dim)">—</span>
+          <span style="font-family:var(--mono);font-size:.72rem;color:var(--text-dim)">pulses</span>
+        </div>
+        <div style="display:flex;gap:.6rem;align-items:center;margin-top:.6rem;flex-wrap:wrap">
+          <input type="number" id="flow-cal-vol" placeholder="Litres collected"
+                step="0.05" min="0.1" max="10"
+                style="width:140px;background:var(--surface);border:1px solid var(--border);
+                        color:var(--text);padding:.4rem .6rem;border-radius:var(--r);
+                        font-family:var(--mono);font-size:.85rem">
+          <button type="button" class="btn btn-green btn-sm" onclick="flowCalFinish()">
+            Finish — Save PPL</button>
+        </div>
+        <div id="flow-cal-result" style="margin-top:.5rem;font-family:var(--mono);
+            font-size:.78rem;color:var(--green);display:none"></div>
+      </div>
+    </div>
+
     <!-- ── Zones ── -->
     <h3>Watering Zones</h3>
     %ZONE_CARDS%
 
-    <div class="btn-row">
+    <!-- ── Settings actions ── -->
+    <h3>Actions</h3>
+
+    <div style="display:flex;flex-direction:column;gap:.75rem;align-items:flex-start">
       <button type="submit" class="btn btn-green">Save Settings</button>
+      <div id="save-msg">&#10003; Saved to device memory</div>
     </div>
-    <div id="save-msg">&#10003; Saved to device memory</div>
   </form>
 
-  <!-- ── Factory reset (outside main form) ── -->
-  <h3 style="color:var(--red);border-color:#3a2020;margin-top:3rem;">Factory Reset</h3>
+  <!-- ── Maintenance actions outside main settings form ── -->
+  <div style="display:flex;flex-direction:column;gap:.75rem;align-items:flex-start;margin-top:.75rem">
+    <form action="/spark/clear" method="POST"
+          onsubmit="return confirm('Clear sparkline data?')">
+      <button type="submit" class="btn btn-amber">Clear Sparkline Data</button>
+    </form>
+
+    <form action="/settings/flow-reset-totals" method="POST"
+          onsubmit="return confirm('Reset total and daily water litres?')">
+      <button type="submit" class="btn btn-amber">Reset Water Totals</button>
+    </form>
+  </div>
+
+  <!-- ── Danger zone ── -->
+  <h3 style="color:var(--red);border-color:#3a2020;margin-top:3rem;">Danger Zone</h3>
   <p style="font-size:.82rem;color:var(--text-dim);margin-bottom:1rem;line-height:1.5">
-    Clears all settings including WiFi credentials. Device reboots into setup mode.
+    Factory reset clears all settings including WiFi credentials. Device reboots into setup mode.
   </p>
-  <form action="/settings/reset" method="POST"
-        onsubmit="return confirm('Erase all settings and reboot?')">
-    <button type="submit" class="btn btn-red">Factory Reset</button>
-  </form>
-  <form action="/spark/clear" method="POST"
-        onsubmit="return confirm('Clear sparkline data?')">
-    <button type="submit" class="btn btn-red">Clear Sparkline Data</button>
-  </form>
-</div>
+
+  <div style="display:flex;flex-direction:column;gap:.75rem;align-items:flex-start">
+    <form action="/settings/reset" method="POST"
+          onsubmit="return confirm('Erase all settings and reboot?')">
+      <button type="submit" class="btn btn-red">Factory Reset</button>
+    </form>
+  </div>
+       
 
 <script>
 // ── AJAX save ─────────────────────────────────────────────────
@@ -319,6 +424,45 @@ function calSoil(zone, point) {
       btn.disabled = false;
     })
     .catch(() => { btn.textContent = 'Error'; btn.disabled = false; });
+}
+
+// ── Flow calibration ──────────────────────────────────────────
+let flowCalInterval = null;
+
+function flowCalStart() {
+  fetch('/settings/flow-cal-start', {method:'POST'})
+    .then(r => r.json())
+    .then(() => {
+      // Poll pulse count every second
+      flowCalInterval = setInterval(() => {
+        fetch('/settings/flow-cal-count')
+          .then(r => r.json())
+          .then(d => {
+            document.getElementById('flow-cal-pulses').textContent = d.pulses;
+          });
+      }, 1000);
+    });
+}
+
+function flowCalFinish() {
+  const vol = parseFloat(document.getElementById('flow-cal-vol').value);
+  if (isNaN(vol) || vol <= 0) {
+    alert('Enter the volume collected in litres');
+    return;
+  }
+  clearInterval(flowCalInterval);
+  fetch('/settings/flow-cal-finish', {
+    method: 'POST',
+    headers: {'Content-Type':'application/x-www-form-urlencoded'},
+    body: 'litres=' + vol
+  }).then(r => r.json()).then(d => {
+    document.getElementById('flow-ppl').value = d.ppl.toFixed(1);
+    const res = document.getElementById('flow-cal-result');
+    res.textContent = '✓ ' + d.pulses + ' pulses / ' + vol +
+                      'L = ' + d.ppl.toFixed(1) + ' PPL — saved';
+    res.style.display = 'block';
+    document.getElementById('flow-cal-pulses').textContent = '—';
+  });
 }
 
 // ── Save daily stats snapshot ─────────────────────────────────
@@ -402,6 +546,31 @@ static String buildZoneCards() {
                 "Hold sensor in dry air &rarr; Mark Dry. Submerge in water &rarr; Mark Wet.</p>";
         html += "</div>"; // calibration
         html += "</div>"; // subsection soil
+        // ── Auto-water subsection (WATER zones only) ──────────
+        if (z.role == ZoneRole::WATER) {
+            html += "<div class='subsection'>";
+            html += "<div class='subhead'><span class='sublabel'>&#128167; Auto-Water</span>"
+                    "<label class='tog'><input type='checkbox' name='z" + zi + "_aw_en' " +
+                    String(z.autoWaterEnabled ? "checked" : "") + "><span class='slider'></span></label></div>";
+            html += "<div class='row2'>"
+                    "<div class='field'><label>Duration (sec)</label>"
+                    "<input type='number' name='z" + zi + "_aw_dur' value='" + String(z.waterDurationSec) +
+                    "' min='10' max='600'></div>"
+                    "<div class='field'><label>Soak window (min)</label>"
+                    "<input type='number' name='z" + zi + "_aw_soak' value='" + String(z.soakWindowMin) +
+                    "' min='1' max='120'></div></div>";
+            html += "<div class='row2'>"
+                    "<div class='field'><label>Min lux to water</label>"
+                    "<input type='number' name='z" + zi + "_aw_lux' value='" + String(z.minLuxToWater, 0) +
+                    "' min='0' max='100000' step='100'></div>"
+                    "<div class='field'><label>Min temp to water °C</label>"
+                    "<input type='number' name='z" + zi + "_aw_temp' value='" + String(z.minTempToWater, 1) +
+                    "' min='0' max='40' step='0.5'></div></div>";
+            html += "<p style='font-size:.72rem;color:var(--text-dim);margin-top:.4rem;line-height:1.4'>"
+                    "Waters when soil is dry, lux and temp conditions are met. "
+                    "Soak window pauses checks after watering to let soil absorb.</p>";
+            html += "</div>"; // subsection auto-water
+        }
 
         html += "</div>"; // zcard
     }
@@ -443,11 +612,20 @@ static void handleSettingsGet(AsyncWebServerRequest* req) {
     html.replace("%MIST_ON_S%",      String(appCfg.mistBurstOnSec));
     html.replace("%MIST_CD_M%",      String(appCfg.mistBurstCooldownMin));
     html.replace("%MIST_CAP_M%",     String(appCfg.mistDailyCapMin));
+    html.replace("%ENTRY_PAUSE_MIN%", String(appCfg.entryPauseMinutes));
+
+    html.replace("%AW_MAX_COUNT%",  String(appCfg.autoWaterMaxCount));
+    html.replace("%AW_MAX_PERIOD%", String(appCfg.autoWaterMaxPeriodHours));
 
     html.replace("%SPARK_EN%", appCfg.sparkEnabled ? "checked" : "");
 
     html.replace("%EXT_EN%",    appCfg.extTempEnabled ? "checked" : "");
     html.replace("%EXT_LABEL%", String(appCfg.extTempLabel));
+
+    html.replace("%FLOW_EN%",  appCfg.flowEnabled  ? "checked" : "");
+    html.replace("%FLOW_FAULTS_EN%", appCfg.flowFaultsEnabled ? "checked" : "");
+    html.replace("%FLOW_PIN%", String(appCfg.flowPin));
+    html.replace("%FLOW_PPL%", String(appCfg.flowPulsesPerLitre, 1));
 
     char addrStr[24] = "";
     if (!ds18AddrIsEmpty(appCfg.extTempAddr))
@@ -488,6 +666,10 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
     appCfg.mistBurstOnSec    = (uint32_t)getF("mist_on_s", (float)appCfg.mistBurstOnSec);
     appCfg.mistBurstCooldownMin = (uint32_t)getF("mist_cd_m", (float)appCfg.mistBurstCooldownMin);
     appCfg.mistDailyCapMin   = (uint32_t)getF("mist_cap_m", (float)appCfg.mistDailyCapMin);
+    appCfg.entryPauseMinutes = (uint16_t)getF("entry_pause_min", appCfg.entryPauseMinutes);
+
+    appCfg.autoWaterMaxCount       = (uint8_t)getF("aw_max_count",  appCfg.autoWaterMaxCount);
+    appCfg.autoWaterMaxPeriodHours = (uint8_t)getF("aw_max_period", appCfg.autoWaterMaxPeriodHours);
 
     if (req->hasParam("mqtt_host", true))
         strlcpy(appCfg.mqttHost, req->getParam("mqtt_host",true)->value().c_str(), sizeof(appCfg.mqttHost));
@@ -508,6 +690,13 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
     if (extAddr.length() == 23)   // "XX:XX:XX:XX:XX:XX:XX:XX"
         ds18StrToAddr(extAddr.c_str(), appCfg.extTempAddr);
 
+    appCfg.flowEnabled        = getBool("flow_en");
+    appCfg.flowFaultsEnabled = getBool("flow_faults_en");
+    if (req->hasParam("flow_pin", true))
+      appCfg.flowPin = (uint8_t)req->getParam("flow_pin",true)->value().toInt();
+    if (req->hasParam("flow_ppl", true))
+      appCfg.flowPulsesPerLitre = req->getParam("flow_ppl",true)->value().toFloat();
+
     // Zones
     appCfg.zoneCount = CFG_MAX_ZONES;
     for (uint8_t i = 0; i < CFG_MAX_ZONES; i++) {
@@ -518,8 +707,13 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
         snprintf(k, sizeof(k), "z%d_rly_en",   i); appCfg.zones[i].relayEnabled = getBool(k);
         snprintf(k, sizeof(k), "z%d_rly_pin",  i); if (req->hasParam(k,true)) appCfg.zones[i].relayPin  = (uint8_t)req->getParam(k,true)->value().toInt();
         snprintf(k, sizeof(k), "z%d_soil_en",  i); appCfg.zones[i].soilEnabled  = getBool(k);
-        snprintf(k, sizeof(k), "z%d_soil_pin", i); if (req->hasParam(k,true)) appCfg.zones[i].soilPin   = (uint8_t)req->getParam(k,true)->value().toInt();
-        snprintf(k, sizeof(k), "z%d_role", i);      if (req->hasParam(k, true)) appCfg.zones[i].role = (ZoneRole)req->getParam(k,true)->value().toInt();
+        snprintf(k, sizeof(k), "z%d_soil_pin", i); if (req->hasParam(k,true)) appCfg.zones[i].soilPin = (uint8_t)req->getParam(k,true)->value().toInt();
+        snprintf(k, sizeof(k), "z%d_role",     i); if (req->hasParam(k,true)) appCfg.zones[i].role = (ZoneRole)req->getParam(k,true)->value().toInt();
+        snprintf(k, sizeof(k), "z%d_aw_en",    i); appCfg.zones[i].autoWaterEnabled = getBool(k);
+        snprintf(k, sizeof(k), "z%d_aw_dur",   i); if (req->hasParam(k,true)) appCfg.zones[i].waterDurationSec = (uint32_t)req->getParam(k,true)->value().toInt();
+        snprintf(k, sizeof(k), "z%d_aw_soak",  i); if (req->hasParam(k,true)) appCfg.zones[i].soakWindowMin    = (uint32_t)req->getParam(k,true)->value().toInt();
+        snprintf(k, sizeof(k), "z%d_aw_lux",   i); if (req->hasParam(k,true)) appCfg.zones[i].minLuxToWater    = req->getParam(k,true)->value().toFloat();
+        snprintf(k, sizeof(k), "z%d_aw_temp",  i); if (req->hasParam(k,true)) appCfg.zones[i].minTempToWater   = req->getParam(k,true)->value().toFloat();
     }
 
     cfgSave(appCfg);
@@ -578,6 +772,29 @@ static void handleDS18Scan(AsyncWebServerRequest* req) {
     req->send(200, "application/json", json);
 }
 
+// ── Flow Sensor calibration ──────────────────────────────────────────
+static void handleFlowCalStart(AsyncWebServerRequest* req) {
+    flowCalStart();
+    req->send(200, "application/json", "{\"ok\":true}");
+}
+
+static void handleFlowCalCount(AsyncWebServerRequest* req) {
+    req->send(200, "application/json",
+        "{\"pulses\":" + String(flowCalPulseCount()) + "}");
+}
+
+static void handleFlowCalFinish(AsyncWebServerRequest* req) {
+    float litres = req->hasParam("litres", true)
+                 ? req->getParam("litres", true)->value().toFloat() : 0;
+    uint32_t pulses = flowCalPulseCount();
+    float ppl = flowCalFinish(litres);
+    req->send(200, "application/json",
+        "{\"ppl\":" + String(ppl, 1) +
+        ",\"pulses\":" + String(pulses) + "}");
+}
+
+
+
 // I2C scan endpoint for debugging ------------------------------------
 static void handleI2CScan(AsyncWebServerRequest* req) {
   if (!requireAdmin(req)) return;
@@ -602,6 +819,16 @@ static void handleSaveStats(AsyncWebServerRequest* req) {
     sparkSaveToNVS();
     req->send(200, "text/plain", "saved");
 }
+
+static void handleFlowResetTotals(AsyncWebServerRequest* req) {
+    if (!requireAdmin(req)) return;
+
+    flowResetTotals();
+    dailyStatsSave();
+
+    req->send(200, "text/plain", "Flow totals reset");
+}
+
 
 
 // ── Factory reset ─────────────────────────────────────────────
@@ -631,9 +858,13 @@ void setupSettingsHandler(AsyncWebServer& server) {
     server.on("/settings/reset",       HTTP_POST, handleFactoryReset);
     server.on("/settings/soil-cal-dry",HTTP_POST, handleSoilCalDry);
     server.on("/settings/soil-cal-wet",HTTP_POST, handleSoilCalWet);
+    server.on("/settings/flow-cal-start",  HTTP_POST, handleFlowCalStart);
+    server.on("/settings/flow-cal-count",  HTTP_GET,  handleFlowCalCount);
+    server.on("/settings/flow-cal-finish", HTTP_POST, handleFlowCalFinish);
     server.on("/settings/ds18-scan",   HTTP_GET,  handleDS18Scan);
     server.on("/settings/i2c-scan", HTTP_GET, handleI2CScan);
     server.on("/settings/save-stats", HTTP_POST, handleSaveStats);
+    server.on("/settings/flow-reset-totals", HTTP_POST, handleFlowResetTotals);
 
     server.on("/settings",             HTTP_GET,  handleSettingsGet);
 }

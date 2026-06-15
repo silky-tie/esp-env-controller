@@ -3,6 +3,8 @@
 #include "config/appConfig.h"
 #include "config/timings.h"
 #include "output/relay.h"
+#include "output/wateringQueue.h"
+#include "sensors/sensor_flow.h"
 #include "service/task/taskManager.h"
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -10,6 +12,8 @@
 
 // ── Rate limiting ─────────────────────────────────────────────
 static uint32_t lastPublishMs = 0;
+static float  s_lastPublishedLPM = 0;
+static uint32_t s_lastFlowPublish = 0;
 static uint32_t lastRelayPublishMs = 0;
 
 bool mqttPublishDue() {
@@ -111,6 +115,30 @@ void mqttPublishRelayStatus() {
     mqttClient.publish(TOPIC_STATE_RELAY, buf, true);
 }
 
+void mqttPublishFlow() {
+    StaticJsonDocument<256> doc;
+    float lpm = flowGetLPM();
+    uint32_t now = millis();
+
+    bool flowActive = lpm > 0.05f; // water moving
+    bool flowChanged = abs(lpm - s_lastPublishedLPM) > 0.1f;
+    bool intervalDue = (now - s_lastFlowPublish) >= MQTT_PUBLISH_INTERVAL_MS; 
+
+    uint32_t rate = flowActive ? 10000 : MQTT_PUBLISH_INTERVAL_MS; // 10s when active, otherwise default interval
+
+    if ((flowChanged || intervalDue) && (now - s_lastFlowPublish > rate)) {
+        doc["flow_lpm"] = lpm;
+        doc["flow_daily_l"] = t_flowDailyLitres;
+        s_lastPublishedLPM = lpm;
+
+        char buf[256];
+        serializeJson(doc, buf, sizeof(buf));
+        mqttClient.publish(TOPIC_FLOW, buf, false);
+
+        s_lastFlowPublish = now;
+    }
+}
+
 // ── Events ────────────────────────────────────────────────────
 void mqttPublishEvent(GHEventType evt, const char* detail) {
     StaticJsonDocument<128> doc;
@@ -147,10 +175,52 @@ void publishAllStates() {
     }
 }
 
-// ── Relay command handler ─────────────────────────────────────
-static void handleRelayCmd(const String& msg) {
-    if (msg == "ON")  relayOn("mqtt");
-    if (msg == "OFF") relayOff("mqtt");
+// ── Water schedule command handler ───────────────────────────
+//  Expected payload (from HA):
+//  { "zone": 0, "duration_s": 180, "check_soil": true, "source": "ha_schedule" }
+//  or to cancel:
+//  { "zone": 0, "cancel": true }
+//  or to cancel all:
+//  { "cancel_all": true }
+
+static void handleWaterCmd(const String& msg) {
+    StaticJsonDocument<128> doc;
+    DeserializationError err = deserializeJson(doc, msg);
+    if (err) {
+        WebSerial.println("[MQTT] water cmd: bad JSON");
+        return;
+    }
+
+    // Cancel all
+    if (doc["cancel_all"] | false) {
+        wateringQueueCancelAll();
+        WebSerial.println("[MQTT] water: cancel_all");
+        return;
+    }
+
+    uint8_t zone = doc["zone"] | 255;
+    if (zone >= CFG_MAX_ZONES) {
+        WebSerial.println("[MQTT] water cmd: invalid zone");
+        return;
+    }
+
+    // Cancel specific zone
+    if (doc["cancel"] | false) {
+        wateringQueueCancelZone(zone);
+        WebSerial.printf("[MQTT] water: cancel zone %d\n", zone);
+        return;
+    }
+
+    // Enqueue watering job
+    uint32_t durS     = doc["duration_s"] | 60;
+    bool     chkSoil  = doc["check_soil"] | false;
+    const char* src   = doc["source"] | "ha_schedule";
+
+    uint32_t durMs = constrain((uint32_t)durS * 1000UL, 1000UL, RELAY_MAX_ON_MS);
+
+    bool ok = wateringQueueAdd(zone, durMs, chkSoil, src);
+    WebSerial.printf("[MQTT] water: zone=%d dur=%lus soil_check=%d queued=%d\n",
+                     zone, durS, chkSoil, ok);
 }
 
 // ── Subscribe callback ────────────────────────────────────────
@@ -160,8 +230,8 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     for (unsigned int i = 0; i < length; i++) msg += (char)payload[i];
     msg.trim();
 
-    if (strcmp(topic, TOPIC_CMD_RELAY) == 0) {
-        handleRelayCmd(msg);
+    if (strcmp(topic, TOPIC_CMD_WATER) == 0) {
+        handleWaterCmd(msg);
     }
     else if (strcmp(topic, TOPIC_CMD_TASK_DONE) == 0) {
         // Payload: task id string e.g. "feed_tomatoes"
@@ -180,8 +250,9 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 
 void onMqttConnected() {
     mqttClient.subscribe(TOPIC_CMD_RELAY);
+    mqttClient.subscribe(TOPIC_CMD_WATER);
     mqttClient.subscribe(TOPIC_CMD_TASK_DONE);
-    WebSerial.println("[MQTT] Subscribed to relay + task cmds");
+    WebSerial.println("[MQTT] Subscribed to relay + water + task cmds");
 }
 
 // ── Setup ─────────────────────────────────────────────────────

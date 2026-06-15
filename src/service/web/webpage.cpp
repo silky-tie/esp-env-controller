@@ -5,7 +5,9 @@
 #include "config/nodeConfig.h"
 #include "health/greenhouseHealth.h"
 #include "sensors/sensor_BH1750.h"
+#include "sensors/sensor_flow.h"
 #include "output/relay.h"
+#include "output/wateringQueue.h"
 #include "service/web/sparkline.h"
 #include "service/dailyStats.h"
 #include "service/task/taskManager.h"
@@ -154,6 +156,9 @@ static void handleDashboard(AsyncWebServerRequest* req) {
     html.replace("%RELAY_ZONES%", buildRelayZones());
     html.replace("%TASK_SUMMARY%", buildTaskSummary());
 
+    html.replace("%FLOW_LPM%",       fmtFloat(flowGetLPM(), 2));
+    html.replace("%WATER_DAILY_L%",  fmtFloat(flowGetDailyLitres(), 2));
+
     bool wifiOK = WiFi.status() == WL_CONNECTED;
     // RSSI → 1-3 bar level
     int rssi = wifiOK ? WiFi.RSSI() : 0;
@@ -176,9 +181,32 @@ static void handleRelayPost(AsyncWebServerRequest* req) {
     String  state = "";
     if (req->hasParam("zone",  true)) zone  = req->getParam("zone",  true)->value().toInt();
     if (req->hasParam("state", true)) state = req->getParam("state", true)->value();
-    if (state == "ON")  relaySetOn (zone, "web");
-    if (state == "OFF") relaySetOff(zone, "web");
+
+    if (zone >= CFG_MAX_ZONES) { req->send(400, "text/plain", "bad zone"); return; }
+
+    if (state == "ON") {
+        // Route through queue for WATER zones — ensures mutual exclusion
+        // MIST zones go direct (mist controller owns them, but allow manual override)
+        if (appCfg.zones[zone].role == ZoneRole::WATER) {
+            uint32_t durMs = appCfg.zones[zone].waterDurationSec > 0
+                           ? appCfg.zones[zone].waterDurationSec * 1000UL
+                           : 120000UL;   // 2min fallback
+            wateringQueueAdd(zone, durMs, false, "web_manual");
+        } else {
+            relaySetOn(zone, "web_manual");
+        }
+    } else if (state == "OFF") {
+        wateringQueueCancelZone(zone);
+        relaySetOff(zone, "web_manual");
+    }
+
     req->send(200, "text/plain", relayStateStrByZone(zone));
+}
+
+    // ── Adds safety pause ───────────────────────────────────────────────
+static void handleRelayPausePost(AsyncWebServerRequest* req) {
+    relayPauseWateringMistDefault();
+    req->send(200, "application/json", "{\"ok\":true}");
 }
 
 // ── GET /data ─────────────────────────────────────────────────
@@ -198,13 +226,17 @@ static void handleDataJson(AsyncWebServerRequest* req) {
     json += "\"ext_temp\":"  + (isnan(t_extTemp)      ? String("null") : String(t_extTemp, 1))  + ",";
     json += "\"lux\":"       + (isnan(t_lux)          ? String("null") : String(t_lux, 0))       + ",";
     json += "\"lux_level\":\"" + String(luxLevelStr((LuxLevel)t_luxLevel)) + "\",";
-    json += "\"lux\":"         + (isnan(t_lux) ? String("null") : String(t_lux, 0)) + ",";
     json += "\"soil\":"      + (isnan(t_soilMoisture[0]) ? String("null") : String(t_soilMoisture[0], 0)) + ",";
     json += "\"relay\":"     + relays + ",";
+    json += "\"relay_pause_active\":" + String(relayPauseActive() ? "true" : "false") + ",";
+    json += "\"relay_pause_remaining_s\":" + String(relayPauseRemainingMs() / 1000UL) + ",";
+
     json += "\"health\":\""  + String(ghHealthStr(greenhouseHealth)) + "\",";
 
     json += "\"env_state\":\"" + String(envStateStr(envGetState())) + "\",";
-    
+
+    json += "\"flow_lpm\":" + String(flowGetLPM(), 2) + ",";
+    json += "\"water_daily_l\":" + String(flowGetDailyLitres(), 2) + ",";    
 
     json += "\"faults\":{";
     json += "\"temp\":{\"active\":" + String(faultAirTemp.active ? "true":"false");
@@ -218,12 +250,15 @@ static void handleDataJson(AsyncWebServerRequest* req) {
     json += "\"soil\":[";
     for (uint8_t i = 0; i < appCfg.zoneCount && i < CFG_MAX_ZONES; i++) {
         if (i) json += ",";
-        json += "{\"active\":" + String(soilFaults[i].active ? "true":"false");
+        json += "{\"active\":" + String(soilFaults[i].active ? "true":"false") + 
+            ",\"flow\":" + String(relayFlowFault(i) ? "true":"false");
         if (soilFaults[i].active && soilFaults[i].detail)
         json += ",\"detail\":\"" + String(soilFaults[i].detail) + "\"";
         json += ",\"zone\":" + String(i) + "}";
         }
-    json += "]},";
+        json += "],";
+    json += "\"leak\":{\"active\":" + String(relayLeakFault() ? "true" : "false") + "}";
+    json += "},";
 
 
 
@@ -342,10 +377,16 @@ static void handleConfigDump(AsyncWebServerRequest* req){
     j += "  \"mist_burst_on_s\":"      + String(appCfg.mistBurstOnSec)       + ",\n";
     j += "  \"mist_cooldown_min\":"    + String(appCfg.mistBurstCooldownMin)  + ",\n";
     j += "  \"mist_daily_cap_min\":"   + String(appCfg.mistDailyCapMin)       + ",\n";
+    j += "  \"relay_pause_minutes\":"  + String(appCfg.entryPauseMinutes) + ",\n";
 
     // ── External sensor ───────────────────────────────────────
     j += "  \"ext_temp_enabled\":" + b(appCfg.extTempEnabled) + ",\n";
     j += "  \"ext_temp_label\":\"" + String(appCfg.extTempLabel) + "\",\n";
+
+    // - Flow Sensor -
+    j += "  \"flow_sensor_pin\":" + String(appCfg.flowPin) + ",\n";
+    j += "  \"flowPulsesPerLitre\":\"" + String(appCfg.flowPulsesPerLitre) + "\",\n";
+    j += "  \"flow_faults_enabled\":" + b(appCfg.flowFaultsEnabled) + ",\n";
 
     // ── Display ───────────────────────────────────────────────
     j += "  \"spark_enabled\":"   + b(appCfg.sparkEnabled) + ",\n";
@@ -384,9 +425,9 @@ void setupWebHandlers(AsyncWebServer& server) {
     server.on("/data",  HTTP_GET,  handleDataJson);
     server.on("/stats", HTTP_GET,  handleDailyStats);
     server.on("/config", HTTP_GET, handleConfigDump);
+    server.on("/entry-pause", HTTP_POST, handleRelayPausePost);
     server.on("/spark/clear", HTTP_POST, [](AsyncWebServerRequest* req) {
         sparkClearNVS();
         req->send(200, "text/plain", "Spark NVS cleared");
 });
 }
-

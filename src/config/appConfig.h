@@ -45,6 +45,12 @@ struct ZoneConfig {
     uint8_t ds18Addr[CFG_DS18_ADDR_LEN];
     char    ds18Label[CFG_ZONE_NAME_LEN];
 
+    // ── Auto-watering ─────────────────────────────────────────
+    bool     autoWaterEnabled;    // soil-triggered auto watering
+    uint32_t waterDurationSec;    // duration per auto-trigger (seconds)
+    uint32_t soakWindowMin;       // post-water cooldown before re-checking (minutes)
+    float    minLuxToWater;       // skip if lux below this (0 = no check)
+    float    minTempToWater;      // skip if temp below this (0 = no check)
 };
 
 // ── Task alert levels ─────────────────────────────────────────
@@ -94,6 +100,7 @@ struct AppConfig {
     uint32_t mistBurstOnSec;
     uint32_t mistBurstCooldownMin;
     uint32_t mistDailyCapMin;
+    uint16_t entryPauseMinutes;
 
     // ── External DS18B20 (outside air temp) ──────────
     bool     extTempEnabled;
@@ -103,6 +110,17 @@ struct AppConfig {
     // ── Watering zones ────────────────────────────────────────
     ZoneConfig zones[CFG_MAX_ZONES];
     uint8_t    zoneCount;
+
+    // ── Auto-water safety cap ─────────────────────────────────────
+    uint8_t  autoWaterMaxCount;       // max auto triggers per period
+    uint8_t  autoWaterMaxPeriodHours; // rolling window length
+
+
+    // ── Flow sensor ──────────
+    bool flowEnabled;
+    bool flowFaultsEnabled;
+    uint8_t flowPin;
+    float flowPulsesPerLitre;
 
     // ── Flags ─────────────────────────────────────────────────
     bool    configured;   // false = first boot, show setup portal

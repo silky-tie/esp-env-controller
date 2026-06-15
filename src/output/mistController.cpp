@@ -4,7 +4,12 @@
 #include "appGlobals.h"
 #include "config/appConfig.h"
 #include "output/relay.h"
+#include "output/wateringQueue.h"
 
+// Burst config - modifiable
+uint32_t burstOnMs      = appCfg.mistBurstOnSec * 1000UL;
+uint32_t burstCooldownMs = appCfg.mistBurstCooldownMin * 60000UL;
+uint32_t maxDailyMistMs  = appCfg.mistDailyCapMin * 60000UL;
 
 static uint32_t s_lastBurstAt    = 0;
 static uint32_t s_dailyMistMs    = 0;
@@ -18,7 +23,19 @@ void mistControllerUpdate() {
     GHEnvState state = envGetState();
     uint32_t   now   = millis();
 
-    // Only mist during heat stress
+    // ── Interlock: never mist while scheduled watering is running ──
+    if (wateringQueueIsActive()) {
+        if (s_burstActive) {
+            for (uint8_t i = 0; i < CFG_MAX_ZONES; i++) {
+                if (appCfg.zones[i].role == ZoneRole::MIST)
+                    relaySetOff(i, "watering_interlock");
+            }
+            s_burstActive = false;
+            s_lastBurstAt = now;
+            Serial.println("[Mist] Paused — watering in progress");
+        }
+        return;
+    }
     bool shouldMist = (state == GHEnvState::STRESS_HEAT || state == GHEnvState::STRESS_DRY);
 
     // Daily cap

@@ -117,6 +117,9 @@ extern float t_extTemp;
 //light
 extern float t_lux;
 extern uint8_t t_luxLevel;
+// Flow metre
+extern float t_flowLPM;
+extern float t_flowDailyLitres;
 
 // Per-zone soil (index = zone number)
 extern float t_soilMoisture[CFG_MAX_ZONES];   // zone-0 alias kept for backwards compat

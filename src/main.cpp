@@ -6,7 +6,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 const char* DEVICE_NAME   = "greenhouse-node01";
-const char* FW_VERSION    = "ESP-botanic v1.1.1";
+const char* FW_VERSION    = "ESP-botanic v1.2.1"; //adds flow metre and watering
 const char* HARDWARE_NAME = "ESP32 WROOM";
 
 #include <Arduino.h>
@@ -38,6 +38,8 @@ float            t_pressure       = NAN;
 float            t_lux            = NAN;
 float t_soilMoisture[CFG_MAX_ZONES] = { NAN, NAN, NAN, NAN };
 float            t_extTemp        = NAN;
+float            t_flowLPM        = 0.0f;
+float            t_flowDailyLitres = 0.0f;
 bool             debugEnabled     = false;
 
 AsyncWebServer server(80);

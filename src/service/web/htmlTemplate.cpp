@@ -245,6 +245,34 @@ const char GREENHOUSE_HTML[] PROGMEM = R"rawhtml(
     </div>
   </div>
 
+    <!-- Water usage -->
+  <div class="card">
+    <div class="card-label">Water Usage</div>
+    <div class="card-inner">
+      <div class="card-text">
+        <div class="card-value" id="water-daily">%WATER_DAILY_L%<span class="unit">L</span></div>
+        <div class="card-sub">
+          Flow now: <span id="flow-lpm">%FLOW_LPM%</span> L/min
+        </div>
+      </div>
+    </div>
+  </div>
+
+    <!-- Greenhouse entry pause -->
+  <div class="card" id="relay-pause-card">
+    <div class="card-label">Greenhouse Entry</div>
+    <div class="card-inner">
+      <div class="card-text">
+        <div class="card-value" style="font-size:1.15rem" id="relay-pause-state">Ready</div>
+        <div class="card-sub" id="relay-pause-sub">Watering and misting allowed</div>
+        <div style="margin-top:.9rem">
+          <button class="btn btn-off" onclick="pauseWateringMist()" id="relay-pause-btn">Pause</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
   <!-- Relay zones — dynamically built server-side -->
   <div class="card card-relay">
     <div class="card-label">Watering Control</div>
@@ -309,6 +337,13 @@ function setRelay(zone, state) {
     if (el) { el.textContent = s; el.className = 'relay-status relay-' + s; }
   });
 }
+
+function pauseWateringMist() {
+  fetch('/entry-pause', {method:'POST'})
+    .then(r => r.json())
+    .then(() => refreshData());
+}
+
  
 // ── Live refresh ──────────────────────────────────────────────
 function refreshData() {
@@ -319,6 +354,43 @@ function refreshData() {
     setVal('ext-temp',  d.ext_temp);
     setVal('soil',      d.soil);
     setVal('light', d.lux);
+    setVal('water-daily', d.water_daily_l);
+
+    if (d.relay_pause_active !== undefined) {
+      const stateEl = document.getElementById('relay-pause-state');
+      const subEl = document.getElementById('relay-pause-sub');
+      const btnEl = document.getElementById('relay-pause-btn');
+
+      if (btnEl && d.relay_pause_minutes !== undefined) {
+        btnEl.textContent = 'Pause ' + d.relay_pause_minutes + ' min';
+      }
+
+      if (d.relay_pause_active) {
+        const sec = d.relay_pause_remaining_s || 0;
+        const min = Math.floor(sec / 60);
+        const rem = sec % 60;
+        if (stateEl) {
+          stateEl.textContent = 'Watering paused';
+          stateEl.style.color = 'var(--amber)';
+        }
+        if (subEl) {
+          subEl.textContent = 'Watering/misting blocked for ' + min + 'm ' + rem + 's';
+        }
+      } else {
+        if (stateEl) {
+          stateEl.textContent = 'Watering armed';
+          stateEl.style.color = 'var(--green)';
+        }
+        if (subEl) {
+          subEl.textContent = 'Watering and misting allowed';
+        }
+      }
+    }
+
+
+    const flowEl = document.getElementById('flow-lpm');
+    if (flowEl) flowEl.textContent = (d.flow_lpm === null || d.flow_lpm === undefined) ? '—' : d.flow_lpm;
+
     if (d.lux_level) {
       const icon = document.getElementById('lux-icon');
       const lbl  = document.getElementById('lux-label');
@@ -387,6 +459,10 @@ function refreshData() {
         items.push(`<span class="fault-item fault-${det}">Humidity ${det}</span>`);
       }
 
+      if (d.faults.leak && d.faults.leak.active) {
+        items.push('<span class="fault-item fault-high">&#128167; Leak detected</span>');
+      }
+
       if (Array.isArray(d.faults.soil)) {
         d.faults.soil.forEach(s => {
           if (s.active) {
@@ -395,6 +471,9 @@ function refreshData() {
               : 'Soil ' + s.zone;
             const det = s.detail || '';
             items.push(`<span class="fault-item fault-${det}">${name} ${det}</span>`);
+          }
+          if (s.flow) {
+            items.push(`<span class="fault-item fault-high">Zone ${s.zone + 1} no flow</span>`);
           }
         });
       }

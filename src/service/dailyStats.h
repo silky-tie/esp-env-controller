@@ -24,7 +24,7 @@ struct DailyStats {
     float avgHumidityPct;
 
     //water
-    // float waterLitres;
+    float waterLitres;
 
     //meta
     uint32_t date;

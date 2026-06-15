@@ -18,6 +18,7 @@
 #include "service/reboot.h"
 #include "sensors/SensorRegistry.h"
 #include "sensors/sensor_BH1750.h"
+#include "sensors/sensor_flow.h"
 #include "health/healthMonitor.h"
 #include "health/greenhouseHealth.h"
 #include "service/web/sparkline.h"
@@ -26,6 +27,8 @@
 #include "service/task/taskPage.h"
 #include "health/envController.h"
 #include "output/mistController.h"
+#include "output/wateringQueue.h"
+#include "output/soilAutoWater.h"
 #include <esp_system.h>
 
 #if ENABLE_BME280
@@ -161,6 +164,11 @@ static void syncTelemetry() {
                             ? soilSlots[i].value : NAN;
     }
 #endif
+#if ENABLE_FLOW
+    t_flowLPM         = flowGetLPM();
+    t_flowDailyLitres = flowGetDailyLitres();
+#endif
+
 sparkPush(t_airTemp, t_humidity, t_extTemp,
           t_soilMoisture, appCfg.zoneCount, t_lux, t_pressure);
 }
@@ -183,6 +191,11 @@ void setupNode() {
 #endif
 #if ENABLE_SOIL
     setupSoil();
+#endif
+
+#if ENABLE_FLOW
+    if (appCfg.flowEnabled && appCfg.flowPin > 0)
+        flowSetup(appCfg.flowPin, appCfg.flowPulsesPerLitre);
 #endif
 
     // ── Register static slots ─────────────────────────────────
@@ -282,6 +295,8 @@ void setupNode() {
     setupTasksHandler(server);
     setupTime();
     dailyStatsInit();
+    wateringQueueInit();
+    // soilAutoWater needs no explicit init — state defaults to IDLE
     sparkInit();
     taskManagerInit();
 }
@@ -291,6 +306,7 @@ static GreenhouseHealth prevHealth = GH_OK;
 void loopNode() {
     checkConnectivity();
     processSensors();
+    flowUpdate();
     syncTelemetry();
     processHealthRules();
 
@@ -302,6 +318,8 @@ void loopNode() {
 
     envControllerUpdate();
     mistControllerUpdate();
+    wateringQueueUpdate();
+    soilAutoWaterUpdate();
 
     #if ENABLE_RELAY
         relayLoopAll();

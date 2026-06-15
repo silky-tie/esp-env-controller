@@ -18,6 +18,13 @@ static uint32_t       s_pendingSince = 0;
 static float s_lastLux = NAN;
 static uint32_t s_lastLuxTime = 0;
 static bool s_luxRising = false;
+static bool isMorning() {
+    struct tm ti;
+    if (getLocalTime(&ti) && ti.tm_year > 120) {
+        return ti.tm_hour >= 4 && ti.tm_hour < 12;
+    }
+    return true;
+}
 
 static void updateLuxDirection(float lux) {
     uint32_t now = millis();
@@ -70,7 +77,8 @@ static GHEnvState evaluateDesiredState() {
 
     if (tempValid && 
         temp < appCfg.mistTempLow &&
-        isDawn)  
+        isDawn &&
+        isMorning())  
         return GHEnvState::MORNING_WARMUP;
     
     if (tempValid &&
