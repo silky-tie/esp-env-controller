@@ -233,17 +233,6 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     if (strcmp(topic, TOPIC_CMD_WATER) == 0) {
         handleWaterCmd(msg);
     }
-    else if (strcmp(topic, TOPIC_CMD_TASK_DONE) == 0) {
-        // Payload: task id string e.g. "feed_tomatoes"
-        // or JSON: {"id":"feed_tomatoes"}
-        String id = msg;
-        if (msg.startsWith("{")) {
-            StaticJsonDocument<64> doc;
-            if (deserializeJson(doc, msg) == DeserializationError::Ok)
-                id = doc["id"] | "";
-        }
-        if (id.length()) taskMarkDoneById(id.c_str(), 0);
-    }
     // Add more topic handlers here as expanding functionality (e.g. config updates)
 
 }
@@ -251,7 +240,6 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 void onMqttConnected() {
     mqttClient.subscribe(TOPIC_CMD_RELAY);
     mqttClient.subscribe(TOPIC_CMD_WATER);
-    mqttClient.subscribe(TOPIC_CMD_TASK_DONE);
     WebSerial.println("[MQTT] Subscribed to relay + water + task cmds");
 }
 
