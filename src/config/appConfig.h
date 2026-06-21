@@ -131,6 +131,8 @@ struct AppConfig {
     // ── Tasks ─────────────────────────────────────────────────
     TaskConfig tasks[CFG_MAX_TASKS];
     uint8_t    taskCount;
+    char     vikunjaHost[64];      // e.g. "192.168.1.50:3456"
+    uint32_t vikunjaProjectId;     // Vikunja project ID (number in URL)
 };
 
 // ── NVS interface ─────────────────────────────────────────────

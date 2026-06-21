@@ -1,20 +1,10 @@
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>
-#include "config/appConfig.h"
 
-// ── Task Manager ──────────────────────────────────────────────
-//  Tracks task state, fires MQTT events on escalation,
-//  publishes full status to TOPIC_TASKS (retained).
-//
-//  State machine per task:
-//    PENDING  — not yet due
-//    DUE      — within warnDaysBeforeDue window
-//    OVERDUE  — past due date
-//    CRITICAL — overdue by > intervalDays/2 (configurable)
-//
-//  Only automatic state escalations count as events.
-//  Marking done always resets to PENDING.
+#define VIKUNJA_MAX_TASKS 16
+#define VIKUNJA_TITLE_LEN 48
+#define VIKUNJA_DATE_LEN  16   // "DD Mon YYYY\0"
 
 enum class TaskState : uint8_t {
     PENDING  = 0,
@@ -23,21 +13,32 @@ enum class TaskState : uint8_t {
     CRITICAL = 3
 };
 
-struct TaskStatus {
+struct VikunjaTask {
+    uint32_t  id;
+    char      title[VIKUNJA_TITLE_LEN];
+    char      dueDate[VIKUNJA_DATE_LEN];  // "21 Jun 2026", "" if none
+    int32_t   daysUntilDue;               // INT32_MAX = no due date
+    uint16_t  repeatDays;                 // 0 = no repeat
     TaskState state;
-    int32_t   daysUntilDue;   // negative = overdue
-    bool      alertFired;     // prevents repeated event publishing per state
+    uint8_t   priority;                   // 0–5 from Vikunja
+    bool      done;
 };
 
-void taskManagerInit();
-void taskManagerUpdate();        // call from loopNode() — rate-limited internally
+// ── Cache API ─────────────────────────────────────────────────
+void        vikunjaCacheInit();
+void        vikunjaCacheSet(const VikunjaTask* tasks, uint8_t count);
+uint8_t     vikunjaCacheCount();
+VikunjaTask vikunjaCacheGet(uint8_t idx);
+TaskState   taskGetWorstState();  // for dashboard health summary card
 
-void taskMarkDone(uint8_t taskIdx, uint32_t epochNow);  // marks task complete
-void taskMarkDoneById(const char* id, uint32_t epochNow);
-
-// Read current computed status (doesn't re-evaluate, uses last update)
-TaskStatus taskGetStatus(uint8_t taskIdx);
-TaskState  taskGetWorstState();   // for dashboard health summary
-
+// ── String helpers ────────────────────────────────────────────
 const char* taskStateStr(TaskState s);
-const char* taskAlertStr(TaskAlert a);
+
+// ── Background poll — call from loopNode() ────────────────────
+// Fetches Vikunja on interval so handlers never block the server
+void vikunjaTaskPoll();
+void vikunjaTaskRequestRefresh();
+void vikunjaTaskPollReset();  // force refresh on next poll call
+
+uint32_t vikunjaPollCallCount();
+uint32_t vikunjaFetchAttemptCount();

@@ -298,7 +298,6 @@ void setupNode() {
     wateringQueueInit();
     // soilAutoWater needs no explicit init — state defaults to IDLE
     sparkInit();
-    taskManagerInit();
 }
 
 static GreenhouseHealth prevHealth = GH_OK;
@@ -333,7 +332,7 @@ void loopNode() {
     
 
     dailyStatsLoop();
-    taskManagerUpdate();
+    vikunjaTaskPoll();
 
     rebootLoopCheck();
 }
