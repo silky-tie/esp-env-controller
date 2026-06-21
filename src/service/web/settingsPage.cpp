@@ -197,6 +197,17 @@ static const char SETTINGS_HTML[] PROGMEM = R"html(
     <input type="text" name="grafana_url" value="%GRAFANA_URL%" maxlength="127"
          placeholder="http://192.168.1.x:3000/d/espbotanic-v1"></div>
 
+    <h3>Vikunja</h3>
+    <div class="field"><label>Proxy Host for Vikunja handling (IP:port)</label>
+      <input type="text" name="vikunja_host" value="%VIKUNJA_HOST%"
+             maxlength="63" placeholder="192.168.1.67:8766"></div>
+    <div class="field" style="max-width:200px"><label>Project ID</label>
+      <input type="number" name="vikunja_project" value="%VIKUNJA_PROJECT%" min="1"></div>
+    <p style="font-size:.72rem;color:var(--text-dim);margin-top:-.4rem;margin-bottom:1rem;line-height:1.4">
+      API token is set in firmware (secrets.h). Tasks labelled
+      <strong style="color:#4ade80">esp-botanic</strong> will appear on the dashboard.
+    </p>
+
     <h3>Dashboard display settings</h3>
     <div class="subsection">
       <div class="subhead">
@@ -633,6 +644,8 @@ static void handleSettingsGet(AsyncWebServerRequest* req) {
     html.replace("%EXT_ADDR%", String(addrStr));
 
     html.replace("%ZONE_CARDS%", buildZoneCards());
+    html.replace("%VIKUNJA_HOST%",    String(appCfg.vikunjaHost));
+    html.replace("%VIKUNJA_PROJECT%", String(appCfg.vikunjaProjectId));
     req->send(200, "text/html", html);
 }
 
@@ -680,6 +693,12 @@ static void handleSettingsSave(AsyncWebServerRequest* req) {
     if (gurl.length()) strlcpy(appCfg.grafanaUrl, gurl.c_str(), sizeof(appCfg.grafanaUrl));
 
     appCfg.sparkEnabled = getBool("spark_en");
+
+    // Vikunja
+    String vh = getS("vikunja_host");
+    if (vh.length()) strlcpy(appCfg.vikunjaHost, vh.c_str(), sizeof(appCfg.vikunjaHost));
+    if (req->hasParam("vikunja_project", true))
+        appCfg.vikunjaProjectId = (uint32_t)req->getParam("vikunja_project", true)->value().toInt();
 
     // External DS18B20
     appCfg.extTempEnabled = getBool("ext_en");
