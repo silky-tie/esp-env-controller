@@ -209,38 +209,55 @@ inline bool vikunjaFetchTasks() {
 //   #define VIKUNJA_DIRECT_HOST "192.168.1.104"
 //   #define VIKUNJA_DIRECT_PORT  3456
 
+
 inline bool vikunjaMarkDone(uint32_t taskId) {
     if (!taskId) return false;
-
-    WiFiClient client;
-    client.setTimeout(PROXY_TIMEOUT_MS);
-
-    if (!client.connect(VIKUNJA_DIRECT_HOST, VIKUNJA_DIRECT_PORT)) {
-        Serial.printf("[Vikunja] direct connect failed\n");
-        return false;
+ 
+    // Read repeat fields from cache — already fetched by vikunjaFetchTasks()
+    uint32_t repeatAfter = 0;
+    uint8_t  repeatMode  = 0;
+    for (uint8_t i = 0; i < vikunjaCacheCount(); i++) {
+        VikunjaTask t = vikunjaCacheGet(i);
+        if (t.id == taskId) {
+            repeatAfter = (uint32_t)t.repeatDays * 86400;
+            repeatMode  = 2;  // tasks are set to repeat_mode 2 (from completion)
+            break;
+        }
     }
-
-    char body[] = "{\"done\":true}";
+ 
     char path[48];
     snprintf(path, sizeof(path), "/api/v1/tasks/%u", taskId);
-
+ 
+    char payload[96];
+    snprintf(payload, sizeof(payload),
+        "{\"done\":true,\"repeat_after\":%u,\"repeat_mode\":%u}",
+        repeatAfter, repeatMode);
+ 
+    WiFiClient client;
+    client.setTimeout(PROXY_TIMEOUT_MS);
+    if (!client.connect(VIKUNJA_DIRECT_HOST, VIKUNJA_DIRECT_PORT)) {
+        Serial.println("[Vikunja] markDone: connect failed");
+        return false;
+    }
+ 
     client.printf(
         "POST %s HTTP/1.1\r\n"
         "Host: " VIKUNJA_DIRECT_HOST "\r\n"
         "Authorization: Bearer " VIKUNJA_API_TOKEN "\r\n"
         "Content-Type: application/json\r\n"
-        "Content-Length: %u\r\n"
+        "Content-Length: %d\r\n"
         "Connection: close\r\n"
         "\r\n"
         "%s",
-        path, strlen(body), body
+        path, (int)strlen(payload), payload
     );
-
+ 
     String statusLine = client.readStringUntil('\n');
     client.stop();
-
+ 
     int code = 0;
     sscanf(statusLine.c_str(), "HTTP/%*s %d", &code);
-    Serial.printf("[Vikunja] PATCH task %u → HTTP %d\n", taskId, code);
+    Serial.printf("[Vikunja] POST task %u repeat_after=%u mode=%u → HTTP %d\n",
+                  taskId, repeatAfter, repeatMode, code);
     return (code == 200);
 }
