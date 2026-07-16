@@ -16,7 +16,6 @@ bool mqttPublishDue();
 void mqttPublishEvent(GHEventType evt, const char* detail = nullptr);
 void mqttPublishState(const char* topic, const char* value);
 void mqttPublishDaily(const char* topic, const char* value);
-void mqttPublishTaskStatus();   // publishes full task state JSON, retained
 void publishAllStates();
 
 // Subscribe handlers (called on connect)
@@ -35,5 +34,3 @@ void mqttCallback(char* topic, byte* payload, unsigned int length);
 #define TOPIC_STATE_RELAY       TOPIC_ROOT "/state/relay"
 #define TOPIC_CMD_RELAY         TOPIC_ROOT "/cmd/relay"     // subscribe: "ON" / "OFF"
 #define TOPIC_CMD_WATER         TOPIC_ROOT "/cmd/water"     // subscribe JSON Schedule / home assistant
-#define TOPIC_TASKS             TOPIC_ROOT "/tasks/status"
-#define TOPIC_CMD_TASK_DONE     TOPIC_ROOT "/cmd/task/done"

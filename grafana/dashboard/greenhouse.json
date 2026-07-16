@@ -1331,6 +1331,331 @@
         "x": 0,
         "y": 42
       },
+      "id": 123,
+      "panels": [],
+      "title": "Zone 2 - growbags (greenhouse)",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dezrnri9w7j0gd"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 20
+              },
+              {
+                "color": "green",
+                "value": 40
+              },
+              {
+                "color": "blue",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 43
+      },
+      "id": 124,
+      "options": {
+        "minVizHeight": 75,
+        "minVizWidth": 75,
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "sizing": "auto"
+      },
+      "pluginVersion": "12.2.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dezrnri9w7j0gd"
+          },
+          "query": "from(bucket: \"greenhouse\")\n  |> range(start: -30m)\n  |> filter(fn: (r) => r._measurement == \"greenhouse\")\n  |> filter(fn: (r) => r.node == \"greenhouse-node01\")\n  |> filter(fn: (r) => r._field == \"soil_zone_1\")\n  |> mean()",
+          "refId": "A"
+        }
+      ],
+      "title": "Soil moisture - growbags",
+      "type": "gauge"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dezrnri9w7j0gd"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "green",
+                  "text": "OFF"
+                },
+                "1": {
+                  "color": "blue",
+                  "text": "ON"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "max": 1,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "blue",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 4,
+        "y": 43
+      },
+      "id": 125,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.2.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dezrnri9w7j0gd"
+          },
+          "query": "from(bucket: \"greenhouse\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"greenhouse\")\n  |> filter(fn: (r) => r.node == \"greenhouse-node01\")\n  |> filter(fn: (r) => r._field == \"relay_zone_1\")\n  |> last()",
+          "refId": "A"
+        }
+      ],
+      "title": "Relay — zone 2",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dezrnri9w7j0gd"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "axisSoftMax": 100,
+            "axisSoftMin": 0,
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": true,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "dark-red",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 30
+              },
+              {
+                "color": "dark-green",
+                "value": 50
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "relay_zone_0"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 50
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 5
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 16,
+        "x": 8,
+        "y": 43
+      },
+      "id": 126,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "12.2.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dezrnri9w7j0gd"
+          },
+          "hide": false,
+          "query": "from(bucket: \"greenhouse\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"greenhouse\")\n  |> filter(fn: (r) => r.node == \"greenhouse-node01\")\n  |> filter(fn: (r) => r._field == \"soil_zone_1\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> aggregateWindow(every: 10m, fn: mean, createEmpty: false)\n  |> movingAverage(n: 3)",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dezrnri9w7j0gd"
+          },
+          "hide": true,
+          "query": "from(bucket: \"greenhouse\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"greenhouse\")\n  |> filter(fn: (r) => r.node == \"greenhouse-node01\")\n  |> filter(fn: (r) => r._field == \"relay_zone_1\")\n  |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: true)\n  |> fill(value: 0.0)",
+          "refId": "B"
+        }
+      ],
+      "title": "Soil moisture & relay activity — zone 2",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 51
+      },
       "id": 115,
       "panels": [],
       "title": "Zone - mist",
@@ -1384,7 +1709,7 @@
         "h": 5,
         "w": 4,
         "x": 0,
-        "y": 43
+        "y": 52
       },
       "id": 117,
       "options": {
@@ -1533,7 +1858,7 @@
         "h": 5,
         "w": 20,
         "x": 4,
-        "y": 43
+        "y": 52
       },
       "id": 118,
       "options": {
@@ -1570,7 +1895,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 48
+        "y": 57
       },
       "id": 103,
       "panels": [],
@@ -1609,7 +1934,7 @@
         "h": 3,
         "w": 3,
         "x": 0,
-        "y": 49
+        "y": 58
       },
       "id": 104,
       "options": {
@@ -1744,7 +2069,7 @@
         "h": 6,
         "w": 7,
         "x": 3,
-        "y": 49
+        "y": 58
       },
       "hideTimeOverride": false,
       "id": 105,
@@ -1876,7 +2201,7 @@
         "h": 6,
         "w": 7,
         "x": 10,
-        "y": 49
+        "y": 58
       },
       "id": 112,
       "options": {
@@ -1996,7 +2321,7 @@
         "h": 6,
         "w": 7,
         "x": 17,
-        "y": 49
+        "y": 58
       },
       "id": 113,
       "options": {
@@ -2055,7 +2380,7 @@
         "h": 3,
         "w": 3,
         "x": 0,
-        "y": 52
+        "y": 61
       },
       "id": 108,
       "options": {
@@ -2118,7 +2443,7 @@
         "h": 3,
         "w": 3,
         "x": 0,
-        "y": 55
+        "y": 64
       },
       "id": 109,
       "options": {
@@ -2214,7 +2539,7 @@
         "h": 6,
         "w": 7,
         "x": 3,
-        "y": 55
+        "y": 64
       },
       "id": 111,
       "options": {
@@ -2346,7 +2671,7 @@
         "h": 6,
         "w": 7,
         "x": 10,
-        "y": 55
+        "y": 64
       },
       "id": 122,
       "options": {
@@ -2405,7 +2730,7 @@
         "h": 3,
         "w": 3,
         "x": 0,
-        "y": 58
+        "y": 67
       },
       "id": 110,
       "options": {
@@ -2501,7 +2826,7 @@
         "h": 6,
         "w": 7,
         "x": 3,
-        "y": 61
+        "y": 70
       },
       "id": 119,
       "options": {
@@ -2593,7 +2918,7 @@
         "h": 6,
         "w": 7,
         "x": 10,
-        "y": 61
+        "y": 70
       },
       "id": 120,
       "options": {
@@ -2656,12 +2981,12 @@
     ]
   },
   "time": {
-    "from": "now-1y",
+    "from": "now-12h",
     "to": "now"
   },
   "timepicker": {},
   "timezone": "browser",
   "title": "ESP-Botanic — Greenhouse",
   "uid": "espbotanic-v1",
-  "version": 97
+  "version": 98
 }
